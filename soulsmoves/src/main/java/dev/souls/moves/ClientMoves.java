@@ -48,6 +48,7 @@ public final class ClientMoves {
 
     static final KeyMapping HEAVY = key("heavy", GLFW.GLFW_KEY_R);
     static final KeyMapping ROLL = key("roll", GLFW.GLFW_KEY_LEFT_ALT);
+    static final KeyMapping LOCK = key("lock", GLFW.GLFW_KEY_H);
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.soulsmoves." + name, KeyConflictContext.IN_GAME,
@@ -61,7 +62,7 @@ public final class ClientMoves {
             PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 42, player -> new ModifierLayer<IAnimation>());
         }
         @SubscribeEvent
-        public static void keys(RegisterKeyMappingsEvent e) { e.register(HEAVY); e.register(ROLL); }
+        public static void keys(RegisterKeyMappingsEvent e) { e.register(HEAVY); e.register(ROLL); e.register(LOCK); }
         @SubscribeEvent
         public static void layers(EntityRenderersEvent.AddLayers e) { Trail.addLayers(e); }
     }
@@ -143,6 +144,7 @@ public final class ClientMoves {
             }
             while (HEAVY.consumeClick()) send(p, SoulsMoves.HEAVY);
             while (ROLL.consumeClick()) send(p, SoulsMoves.DODGE);
+            while (LOCK.consumeClick()) LockOn.toggle();
 
             for (Iterator<Map.Entry<Integer, Active>> it = ACTIVE.entrySet().iterator(); it.hasNext(); ) {
                 var entry = it.next();
