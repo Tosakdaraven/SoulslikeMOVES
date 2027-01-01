@@ -1,8 +1,14 @@
 package dev.souls.moves;
 
+import dev.kosmx.playerAnim.api.TransformType;
+import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
+import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
+import dev.kosmx.playerAnim.core.util.Vec3f;
+import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLivingEvent;
@@ -11,49 +17,84 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.lang.reflect.Field;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
  * Mobs humanoides (zumbi, esqueleto, piglin...) segurando espada ou machado
- * atacam com pose do mod: braço bem levantado, corte diagonal com giro do
- * tronco e braço livre contra-balançando, em vez do balanço padrão do jogo.
- * Funciona trocando o modelo do renderizador por um que ajusta a pose
- * depois da animação normal, só durante o ataque com arma.
+ * atacam com a MESMA animação do player: o combo inteiro do Souls Moves
+ * (sword_1 a sword_5 / axe_1 a axe_4), um golpe por ataque, na ordem.
+ * As poses vêm dos mesmos arquivos de animação que o player usa, aplicadas
+ * nas partes do modelo do mob.
  */
 @Mod.EventBusSubscriber(modid = SoulsMoves.ID, value = Dist.CLIENT)
 public final class MobAnim {
     private static final Set<Object> WRAPPED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final String[] SWORD = {"sword_1", "sword_2", "sword_3", "sword_4", "sword_5"};
+    private static final String[] AXE = {"axe_1", "axe_2", "axe_3", "axe_4"};
 
     private MobAnim() {}
 
     private static class SoulsModel<T extends LivingEntity> extends HumanoidModel<T> {
+        private static class Estado {
+            KeyframeAnimationPlayer anim;
+            int combo;
+            int ultimoSwing = -100;
+            int ultimoTick = -100;
+        }
+        private final Map<Integer, Estado> estados = new HashMap<>();
+
         SoulsModel(ModelPart root) { super(root); }
 
         @Override
         public void setupAnim(T entity, float limbSwing, float limbSwingAmount,
                               float ageInTicks, float netHeadYaw, float headPitch) {
             super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-            if (!Weapons.isWeapon(entity.getMainHandItem())) return;
-            float progress = this.attackTime; // 0..1 durante o ataque
-            if (progress <= 0.01F) return;
-            // curva: levanta rápido, corta forte no meio, volta suave
-            float cut = (float) Math.sin(progress * Math.PI);
-            float wind = progress < 0.35F ? progress / 0.35F : 1F - (progress - 0.35F) / 0.65F;
-            // braço da arma: bem alto atrás da cabeça e descendo na diagonal
-            rightArm.xRot = -2.6F + 2.2F * cut;
-            rightArm.yRot = -0.9F + 1.5F * cut;
-            rightArm.zRot = 0.5F - 0.9F * cut;
-            // tronco gira junto, braço livre contra-balança, cabeça acompanha
-            body.yRot = -0.55F + 1.1F * cut;
-            body.xRot = 0.25F * cut;
-            leftArm.xRot = 0.9F * cut;
-            leftArm.zRot = -0.7F * cut;
-            head.yRot += (-0.3F + 0.6F * cut);
-            // pernas firmes em base de guarda durante o golpe
-            rightLeg.xRot = -0.45F * wind;
-            leftLeg.xRot = 0.35F * wind;
+            boolean espada = Weapons.isSword(entity.getMainHandItem());
+            if (!espada && !Weapons.isAxe(entity.getMainHandItem())) return;
+
+            Estado e = estados.computeIfAbsent(entity.getId(), k -> new Estado());
+            // ataque novo: próximo golpe do combo, mesma animação do player
+            if (entity.swingTime > 0 && entity.tickCount - e.ultimoSwing > 10) {
+                String[] combo = espada ? SWORD : AXE;
+                KeyframeAnimation dados = PlayerAnimationRegistry.getAnimation(
+                        new ResourceLocation(SoulsMoves.ID, combo[e.combo % combo.length]));
+                e.combo++;
+                if (dados != null) e.anim = new KeyframeAnimationPlayer(dados);
+            }
+            if (entity.swingTime > 0) e.ultimoSwing = entity.tickCount;
+            if (e.anim == null || !e.anim.isActive()) return;
+            if (entity.tickCount != e.ultimoTick) {
+                e.ultimoTick = entity.tickCount;
+                e.anim.tick();
+            }
+            e.anim.setupAnim(0F);
+            atual = e.anim;
+            aplicar("body", body);
+            aplicar("head", head);
+            aplicar("rightArm", rightArm);
+            aplicar("leftArm", leftArm);
+            aplicar("rightLeg", rightLeg);
+            aplicar("leftLeg", leftLeg);
+            hat.copyFrom(head);
         }
+
+        private void aplicar(String parte, ModelPart modelo) {
+            // a animação do player já vem em radianos, igual ao modelo do mob
+            Vec3f rot = estadosAnim().get3DTransform(parte, TransformType.ROTATION, 0F, Vec3f.ZERO);
+            modelo.xRot = rot.getX();
+            modelo.yRot = rot.getY();
+            modelo.zRot = rot.getZ();
+        }
+
+        private KeyframeAnimationPlayer estadosAnim() {
+            // preenchido em setupAnim antes de aplicar; guarda simples por thread de render
+            return atual;
+        }
+        private KeyframeAnimationPlayer atual;
     }
 
     @SubscribeEvent
@@ -65,8 +106,7 @@ public final class MobAnim {
         try {
             if (!(renderer.getModel() instanceof HumanoidModel)) return;
             HumanoidModel<?> original = (HumanoidModel<?>) renderer.getModel();
-            // monta uma raiz com as MESMAS partes do modelo original
-            java.util.Map<String, ModelPart> partes = new java.util.HashMap<>();
+            Map<String, ModelPart> partes = new HashMap<>();
             partes.put("head", original.head);
             partes.put("hat", original.hat);
             partes.put("body", original.body);
@@ -74,7 +114,7 @@ public final class MobAnim {
             partes.put("left_arm", original.leftArm);
             partes.put("right_leg", original.rightLeg);
             partes.put("left_leg", original.leftLeg);
-            ModelPart root = new ModelPart(java.util.List.of(), partes);
+            ModelPart root = new ModelPart(List.of(), partes);
             Field modelField = LivingEntityRenderer.class.getDeclaredField("model");
             modelField.setAccessible(true);
             modelField.set(renderer, new SoulsModel<>(root));

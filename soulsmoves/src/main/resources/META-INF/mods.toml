@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="MIT"
 [[mods]]
 modId="soulsmoves"
-version="0.7.2"
+version="0.9.0"
 displayName="Souls Moves"
 description="Combate e movimentação no estilo soulslike."
 [[dependencies.soulsmoves]]

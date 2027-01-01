@@ -97,15 +97,33 @@ public final class LockOn {
             if (++semVisao > 60) { soltar(); return; }
         } else semVisao = 0;
 
-        Vec3 alvo = target.getEyePosition().add(0, -0.2, 0);
-        Vec3 dir = alvo.subtract(p.getEyePosition());
+    }
+
+    /** Acompanhamento por frame (não por tick): a câmera fica colada no alvo
+     *  interpolado, sem tremedeira quando ele anda e sem o mouse brigar. */
+    @SubscribeEvent
+    public static void frame(net.minecraftforge.event.TickEvent.RenderTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || target == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !target.isAlive()) return;
+        LocalPlayer p = mc.player;
+        float pt = e.renderTickTime;
+        Vec3 alvo = new Vec3(
+                Mth.lerp(pt, target.xo, target.getX()),
+                Mth.lerp(pt, target.yo, target.getY()) + target.getEyeHeight() - 0.2,
+                Mth.lerp(pt, target.zo, target.getZ()));
+        Vec3 olho = new Vec3(
+                Mth.lerp(pt, p.xo, p.getX()),
+                Mth.lerp(pt, p.yo, p.getY()) + p.getEyeHeight(),
+                Mth.lerp(pt, p.zo, p.getZ()));
+        Vec3 dir = alvo.subtract(olho);
         float yawAlvo = (float) Math.toDegrees(Math.atan2(-dir.x, dir.z));
         float pitchAlvo = (float) -Math.toDegrees(Math.atan2(dir.y,
                 Math.sqrt(dir.x * dir.x + dir.z * dir.z)));
-        // câmera acompanha suave, sem tranco
-        p.setYRot(p.getYRot() + Mth.wrapDegrees(yawAlvo - p.getYRot()) * 0.45F);
-        p.setXRot(p.getXRot() + (Mth.clamp(pitchAlvo, -60, 60) - p.getXRot()) * 0.45F);
-        p.yBodyRot = p.getYRot();
+        p.setYRot(yawAlvo);
+        p.setXRot(Mth.clamp(pitchAlvo, -60, 60));
+        p.yBodyRot = yawAlvo;
+        p.yHeadRot = yawAlvo;
     }
 
     @SubscribeEvent
