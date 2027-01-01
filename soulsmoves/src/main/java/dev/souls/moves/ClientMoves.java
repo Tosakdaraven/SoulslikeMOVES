@@ -136,7 +136,7 @@ public final class ClientMoves {
             if (e.phase != TickEvent.Phase.START || mc.isPaused()) return;
             LocalPlayer p = mc.player;
             // lê o clique antes do jogo consumir
-            if (mc.screen == null && weapon(p.getMainHandItem().getItem()) && !mining(mc)) {
+            if (mc.screen == null && weapon(p.getMainHandItem()) && !mining(mc)) {
                 boolean clicked = false;
                 while (mc.options.keyAttack.consumeClick()) clicked = true;
                 if (clicked) send(p, SoulsMoves.LIGHT);
