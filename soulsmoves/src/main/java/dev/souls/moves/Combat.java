@@ -18,6 +18,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -32,11 +36,18 @@ public final class Combat {
     private static final class State {
         Move move; ItemStack weapon = ItemStack.EMPTY;
         int age, combo, comboWindow, afterDodge, afterHeavy, hitStop;
+        long defendStart = -1;
         SoulsMoves.Request queued;
     }
     private static final Map<UUID, State> STATES = new HashMap<>();
 
     static void request(ServerPlayer p, SoulsMoves.Request r) {
+        if (r.type() == SoulsMoves.DEFEND_ON || r.type() == SoulsMoves.DEFEND_OFF) {
+            State st = STATES.computeIfAbsent(p.getUUID(), k -> new State());
+            st.defendStart = r.type() == SoulsMoves.DEFEND_ON
+                    ? p.level().getGameTime() : -1;
+            return;
+        }
         if (r.type() < 0 || r.type() > 2 || !Float.isFinite(r.yaw())
                 || p.isSpectator() || !p.isAlive() || p.isPassenger()) return;
         State s = STATES.computeIfAbsent(p.getUUID(), k -> new State());
@@ -210,6 +221,36 @@ public final class Combat {
                 && !(mob instanceof Player)
                 && Weapons.isWeapon(mob.getMainHandItem())) {
             mob.swing(InteractionHand.MAIN_HAND, true);
+        }
+    }
+
+    /** Defesa com botão direito segurando espada/machado: metade do dano.
+     *  Se o golpe chegar nos primeiros instantes da defesa, é parry:
+     *  dano zerado e o atacante fica atordoado por 1 segundo. */
+    @SubscribeEvent
+    public static void defense(LivingHurtEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        State s = STATES.get(p.getUUID());
+        if (s == null || s.defendStart < 0) return;
+        if (!Weapons.isWeapon(p.getMainHandItem())) return;
+        if (!(e.getSource().getEntity() instanceof LivingEntity attacker)) return;
+        // precisa estar de frente para quem atacou
+        net.minecraft.world.phys.Vec3 dir = attacker.position().subtract(p.position()).normalize();
+        if (p.getLookAngle().dot(dir) < 0.2) return;
+        long agora = p.level().getGameTime();
+        if (agora - s.defendStart <= 6) {
+            e.setCanceled(true);
+            attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 10, false, true));
+            attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20, 10, false, true));
+            attacker.setDeltaMovement(0, attacker.getDeltaMovement().y, 0);
+            if (attacker instanceof net.minecraft.world.entity.Mob mob) mob.setTarget(null);
+            p.displayClientMessage(Component.literal("§ePARRY!"), true);
+            p.level().playSound(null, p.blockPosition(),
+                    net.minecraft.sounds.SoundEvents.ANVIL_LAND,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.8F);
+            s.defendStart = agora; // não encadeia parry segurando o botão
+        } else {
+            e.setAmount(e.getAmount() * 0.5F);
         }
     }
 }

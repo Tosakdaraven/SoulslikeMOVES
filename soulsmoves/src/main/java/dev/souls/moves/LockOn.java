@@ -39,9 +39,32 @@ public final class LockOn {
         }
     }
 
+    private static boolean acoplouCamera;
+
+    /** Shoulder Surfing (opcional, por reflexão): ao travar a mira, acopla a
+     *  câmera ao personagem para a mira ficar firme igual à primeira pessoa. */
+    private static void shoulderSurfing(boolean travar) {
+        try {
+            Class<?> cls = Class.forName(
+                    "com.github.exopandora.shouldersurfing.api.client.IShoulderSurfing");
+            Object instancia = cls.getMethod("getInstance").invoke(null);
+            boolean desacoplada = (boolean) cls.getMethod("isCameraDecoupled").invoke(instancia);
+            if (travar && desacoplada) {
+                cls.getMethod("toggleCameraCoupling").invoke(instancia);
+                acoplouCamera = true;
+            } else if (!travar && acoplouCamera) {
+                cls.getMethod("toggleCameraCoupling").invoke(instancia);
+                acoplouCamera = false;
+            }
+        } catch (Exception ignored) {
+            // sem o mod, segue normal
+        }
+    }
+
     private static void soltar() {
         target = null;
         travarMouse(false);
+        shoulderSurfing(false);
     }
 
     private LockOn() {}
@@ -77,6 +100,7 @@ public final class LockOn {
         target = melhor;
         semVisao = 0;
         travarMouse(melhor != null);
+        shoulderSurfing(melhor != null);
         mc.player.displayClientMessage(Component.literal(melhor != null
                 ? "§cMira fixa em " + melhor.getName().getString() + " (H solta)"
                 : "§7Nenhum inimigo na mira."), true);
@@ -112,10 +136,7 @@ public final class LockOn {
                 Mth.lerp(pt, target.xo, target.getX()),
                 Mth.lerp(pt, target.yo, target.getY()) + target.getEyeHeight() - 0.2,
                 Mth.lerp(pt, target.zo, target.getZ()));
-        Vec3 olho = new Vec3(
-                Mth.lerp(pt, p.xo, p.getX()),
-                Mth.lerp(pt, p.yo, p.getY()) + p.getEyeHeight(),
-                Mth.lerp(pt, p.zo, p.getZ()));
+        Vec3 olho = mc.gameRenderer.getMainCamera().getPosition();
         Vec3 dir = alvo.subtract(olho);
         float yawAlvo = (float) Math.toDegrees(Math.atan2(-dir.x, dir.z));
         float pitchAlvo = (float) -Math.toDegrees(Math.atan2(dir.y,

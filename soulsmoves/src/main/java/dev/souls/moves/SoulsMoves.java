@@ -19,7 +19,7 @@ public class SoulsMoves {
     public static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ID, "main"), () -> "2", "2"::equals, "2"::equals);
 
-    public static final int LIGHT = 0, HEAVY = 1, DODGE = 2;
+    public static final int LIGHT = 0, HEAVY = 1, DODGE = 2, DEFEND_ON = 3, DEFEND_OFF = 4;
 
     /** Cliente -> servidor. yaw = direção do WASD; moving = false vira recuo. */
     public record Request(int type, float yaw, boolean moving) {

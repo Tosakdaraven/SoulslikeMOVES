@@ -43,6 +43,7 @@ public final class ClientMoves {
     static final Map<Integer, Active> ACTIVE = new HashMap<>();
     private static final Map<AbstractClientPlayer, SpeedModifier> SPEEDS = new WeakHashMap<>();
     private static int swingCounter;
+    private static boolean defendendoAntes;
 
     static final KeyMapping HEAVY = key("heavy", GLFW.GLFW_KEY_R);
     static final KeyMapping ROLL = key("roll", GLFW.GLFW_KEY_LEFT_ALT);
@@ -143,6 +144,14 @@ public final class ClientMoves {
             while (HEAVY.consumeClick()) send(p, SoulsMoves.HEAVY);
             while (ROLL.consumeClick()) send(p, SoulsMoves.DODGE);
             while (LOCK.consumeClick()) LockOn.toggle();
+            boolean defendendo = mc.screen == null && mc.options.keyUse.isDown()
+                    && weapon(p.getMainHandItem());
+            if (defendendo != defendendoAntes) {
+                defendendoAntes = defendendo;
+                SoulsMoves.NET.sendToServer(new SoulsMoves.Request(
+                        defendendo ? SoulsMoves.DEFEND_ON : SoulsMoves.DEFEND_OFF,
+                        p.getYRot(), false));
+            }
 
             for (Iterator<Map.Entry<Integer, Active>> it = ACTIVE.entrySet().iterator(); it.hasNext(); ) {
                 var entry = it.next();
