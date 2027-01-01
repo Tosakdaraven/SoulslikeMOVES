@@ -31,6 +31,10 @@ import java.util.*;
 public final class Combat {
     private static final Move[] SWORD = {Move.SWORD_1, Move.SWORD_2, Move.SWORD_3, Move.SWORD_4, Move.SWORD_5};
     private static final Move[] AXE = {Move.AXE_1, Move.AXE_2, Move.AXE_3, Move.AXE_4};
+    private static final Move[] DUAL_SWORD = {Move.DUAL_SWORD_1, Move.DUAL_SWORD_2,
+            Move.DUAL_SWORD_3, Move.DUAL_SWORD_4, Move.DUAL_SWORD_5};
+    private static final Move[] DUAL_AXE = {Move.DUAL_AXE_1, Move.DUAL_AXE_2,
+            Move.DUAL_AXE_3, Move.DUAL_AXE_4};
     private static final int COMBO_WINDOW = 14;
 
     private static final class State {
@@ -99,7 +103,10 @@ public final class Combat {
             } else if (p.isSprinting() && s.combo == 0) {
                 m = sword ? Move.SWORD_RUN : Move.AXE_RUN;
             } else {
-                Move[] combo = sword ? SWORD : AXE;
+                boolean dual = sword ? Weapons.isSword(p.getOffhandItem())
+                        : Weapons.isAxe(p.getOffhandItem());
+                Move[] combo = dual ? (sword ? DUAL_SWORD : DUAL_AXE)
+                        : (sword ? SWORD : AXE);
                 m = combo[s.combo % combo.length];
                 s.combo++;
             }

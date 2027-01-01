@@ -23,7 +23,16 @@ public enum Move {
     AXE_AIR(41, 40, 40, 3, 41, 2.00F, 360, 3.8, 0.0, 0, 1.1, 0.0, false, new int[]{}),
     AXE_LAND(16, 11, 8, 0, 2, 2.00F, 360, 3.8, 0.0, 0, 1.1, 0.0, false, new int[]{1}),
     ROLL(12, 8, 9, 0, 0, 0.00F, 130, 3.4, 0.0, 0, 0.4, 0.0, true, new int[]{}),
-    BACKSTEP(11, 6, 7, 0, 0, 0.00F, 130, 3.4, 0.0, 0, 0.4, 0.0, false, new int[]{});
+    BACKSTEP(11, 6, 7, 0, 0, 0.00F, 130, 3.4, 0.0, 0, 0.4, 0.0, false, new int[]{}),
+    DUAL_SWORD_1(14, 7, 6, 3, 9, 1.10F, 150, 3.5, 0.32, 3, 0.45, 0.0, false, new int[]{6}),
+    DUAL_SWORD_2(14, 7, 6, 3, 9, 1.15F, 150, 3.5, 0.32, 3, 0.45, 0.0, false, new int[]{6}),
+    DUAL_SWORD_3(16, 9, 7, 4, 10, 1.30F, 120, 3.5, 0.38, 4, 0.5, 0.0, false, new int[]{8}),
+    DUAL_SWORD_4(18, 11, 10, 4, 13, 1.40F, 360, 3.6, 0.3, 5, 0.65, 0.0, true, new int[]{9}),
+    DUAL_SWORD_5(22, 16, 12, 6, 14, 1.90F, 110, 3.9, 0.6, 6, 0.95, 0.0, false, new int[]{10}),
+    DUAL_AXE_1(24, 16, 14, 8, 15, 1.45F, 140, 3.6, 0.35, 9, 0.8, 0.0, false, new int[]{13}),
+    DUAL_AXE_2(24, 16, 14, 8, 15, 1.50F, 150, 3.6, 0.35, 9, 0.8, 0.0, false, new int[]{13}),
+    DUAL_AXE_3(28, 19, 16, 10, 18, 1.80F, 120, 3.7, 0.4, 11, 1.0, 0.4, false, new int[]{16}),
+    DUAL_AXE_4(34, 26, 22, 12, 24, 2.40F, 360, 4.1, 0.5, 14, 1.3, 0.0, true, new int[]{18});
 
     public final int length, chain, cancel, trailStart, trailEnd, arc, lungeAt;
     public final float damage;
