@@ -74,7 +74,7 @@ public final class MobAnim {
             partes.put("left_arm", original.leftArm);
             partes.put("right_leg", original.rightLeg);
             partes.put("left_leg", original.leftLeg);
-            ModelPart root = new ModelPart(partes, java.util.List.of());
+            ModelPart root = new ModelPart(java.util.List.of(), partes);
             Field modelField = LivingEntityRenderer.class.getDeclaredField("model");
             modelField.setAccessible(true);
             modelField.set(renderer, new SoulsModel<>(root));
