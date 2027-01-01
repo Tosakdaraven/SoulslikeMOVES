@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraft.world.InteractionHand;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.util.*;
@@ -71,8 +72,8 @@ public final class Combat {
             if (!p.onGround()) return;
             m = r.moving() ? Move.ROLL : Move.BACKSTEP;
         } else {
-            boolean sword = item.getItem() instanceof SwordItem;
-            if (!sword && !(item.getItem() instanceof AxeItem)) return;
+            boolean sword = Weapons.isSword(item);
+            if (!sword && !Weapons.isAxe(item)) return;
             boolean airborne = !p.onGround() && !p.getAbilities().flying && !p.isFallFlying()
                     && !p.isInWater() && !p.onClimbable();
             if (s.comboWindow <= 0) s.combo = 0;
@@ -125,7 +126,7 @@ public final class Combat {
 
         if (!m.isDodge() && sameWeapon) {
             if (s.age == m.trailStart + 1) {
-                boolean axe = s.weapon.getItem() instanceof AxeItem;
+                boolean axe = Weapons.isAxe(s.weapon);
                 sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, (axe ? 0.65F : 1.05F) + p.getRandom().nextFloat() * 0.2F);
             }
             for (int h : m.hits) if (s.age == h) {
@@ -203,4 +204,14 @@ public final class Combat {
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { STATES.remove(e.getEntity().getUUID()); }
+
+    /** Mobs segurando espada ou machado (de qualquer mod) balançam a arma ao atacar. */
+    @SubscribeEvent
+    public static void mobSwing(LivingAttackEvent e) {
+        if (e.getSource().getEntity() instanceof LivingEntity mob
+                && !(mob instanceof Player)
+                && Weapons.isWeapon(mob.getMainHandItem())) {
+            mob.swing(InteractionHand.MAIN_HAND, true);
+        }
+    }
 }

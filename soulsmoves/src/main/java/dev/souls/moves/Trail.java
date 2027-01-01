@@ -96,7 +96,7 @@ final class Trail {
             model.applyTransform(left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, pose, left);
             pose.translate(-0.5F, -0.5F, -0.5F);
 
-            boolean axe = stack.getItem() instanceof AxeItem;
+            boolean axe = Weapons.isAxe(stack);
             Matrix4f local = new Matrix4f(INVERSE).mul(pose.last().pose());
             Vec3 origin = p.getPosition(partial);
             Vec3 base = toWorld(local, origin, axe ? 0.5F : 0.3F, axe ? 0.5F : 0.3F);

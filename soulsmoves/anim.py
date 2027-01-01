@@ -102,9 +102,41 @@ def save(name,frames,spin):
 MOVES=[]
 def move(name,length,keys,chain,cancel,hits=(),trail=(0,0),dmg=1.0,arc=130,reach=3.4,lunge=0.0,lunge_at=0,
          knock=0.4,lift=0.0,spin=False,auto=True,ground=True,end=None,hop=()):
+    # fluidez: tudo um pouco mais rapido e encadeando mais cedo, sem perder o peso
+    esc=0.82
+    length=max(6,round(length*esc))
+    keys=[(round(t*esc),pose) for t,pose in keys]
+    chain=max(3,round(chain*esc)-1); cancel=max(3,round(cancel*esc)-1)
+    hits=tuple(max(1,round(h*esc)) for h in hits)
+    trail=(round(trail[0]*esc),round(trail[1]*esc))
+    lunge_at=round(lunge_at*esc)
+    hop=[(round(t*esc),h) for t,h in hop]
     end=end or REST
     if spin: end=end.replace('b;','b y360;',1)
     frames=build(length,keys+[(length,end)],auto,ground)
+    # poses mais expressivas: tronco gira mais, braco do golpe abre mais o arco,
+    # braco livre contra-balanca e pernas abrem a base no impacto
+    for i,f in enumerate(frames):
+        fase=i/max(1,length)
+        forca=math.sin(math.pi*fase)
+        b=f.get('body',{})
+        if abs(b.get('yaw',0))<180: b['yaw']=b.get('yaw',0)*1.18
+        b['pitch']=b.get('pitch',0)*1.15
+        ra=f.get('rightArm',{})
+        ra['pitch']=ra.get('pitch',0)-10*forca
+        ra['yaw']=ra.get('yaw',0)*1.12
+        la=f.get('leftArm',{})
+        la['pitch']=la.get('pitch',0)+14*forca
+        la['roll']=la.get('roll',0)-10*forca
+        for leg,sign in (('rightLeg',1),('leftLeg',-1)):
+            l=f.get(leg,{})
+            l['roll']=l.get('roll',0)+sign*5*forca
+    # pegada natural: a arma gira no pulso durante o golpe em vez de ficar travada no cabo
+    for i,f in enumerate(frames):
+        ri=f.setdefault('rightItem',{'pitch':0,'yaw':0,'roll':0})
+        fase=i/max(1,length)
+        ri['roll']=ri.get('roll',0)+28*math.sin(math.pi*fase)
+        ri['yaw']=ri.get('yaw',0)-14*math.sin(math.pi*fase)
     for t,h in hop:  # (tick, altura) somado depois de apoiar os pés
         frames[t]['body']['y']+=h
     MOVES.append(dict(name=name,length=length,chain=chain,cancel=cancel,hits=list(hits),trail=trail,dmg=dmg,arc=arc,

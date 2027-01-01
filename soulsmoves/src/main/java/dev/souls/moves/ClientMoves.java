@@ -86,7 +86,7 @@ public final class ClientMoves {
         var anim3rd = new KeyframeAnimationPlayer(anim).setFirstPersonMode(FirstPersonMode.NONE);
         Active before = ACTIVE.get(entity);
         if (before != null && before.move.spin) layer.setAnimation(anim3rd); // misturar após um giro "desgiraria"
-        else layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.INOUTSINE), anim3rd);
+        else layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.INOUTSINE), anim3rd);
 
         Active a = new Active();
         a.move = move; a.yaw = yaw; a.speed = speed; a.swing = ++swingCounter;
@@ -100,7 +100,7 @@ public final class ClientMoves {
         a.speed.speed = 0.08F;
     }
 
-    private static boolean weapon(Item item) { return item instanceof SwordItem || item instanceof AxeItem; }
+    private static boolean weapon(ItemStack stack) { return Weapons.isWeapon(stack); }
 
     private static void send(LocalPlayer p, int type) {
         // a entrada pode estar reduzida durante o golpe: ler as teclas direto
@@ -123,7 +123,7 @@ public final class ClientMoves {
         @SubscribeEvent
         public static void attack(InputEvent.InteractionKeyMappingTriggered e) {
             Minecraft mc = Minecraft.getInstance();
-            if (!e.isAttack() || mc.player == null || !weapon(mc.player.getMainHandItem().getItem()) || mining(mc)) return;
+            if (!e.isAttack() || mc.player == null || !weapon(mc.player.getMainHandItem()) || mining(mc)) return;
             e.setSwingHand(false);
             e.setCanceled(true);
         }
