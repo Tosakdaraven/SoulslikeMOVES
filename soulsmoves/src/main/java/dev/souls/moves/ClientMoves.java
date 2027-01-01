@@ -1,12 +1,12 @@
 package dev.souls.moves;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.kosmx.playerAnim.api.firstPerson.FirstPersonConfiguration;
 import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
 import dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier;
+import dev.kosmx.playerAnim.api.layered.modifier.SpeedModifier;
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
 import dev.kosmx.playerAnim.core.util.Ease;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
@@ -17,26 +17,33 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.*;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
+import java.util.*;
 
 public final class ClientMoves {
     private static final ResourceLocation LAYER = new ResourceLocation(SoulsMoves.ID, "combat");
-    static float stamina = 100;
-    private static Move current;
-    private static int age;
-    private static float rollX, rollZ;
+
+    /** Golpe em andamento de um jogador (o próprio ou outro). */
+    static final class Active {
+        Move move; float yaw; int age, hitStop, swing;
+        SpeedModifier speed;
+    }
+    static final Map<Integer, Active> ACTIVE = new HashMap<>();
+    private static final Map<AbstractClientPlayer, SpeedModifier> SPEEDS = new WeakHashMap<>();
+    private static int swingCounter;
 
     static final KeyMapping HEAVY = key("heavy", GLFW.GLFW_KEY_R);
     static final KeyMapping ROLL = key("roll", GLFW.GLFW_KEY_LEFT_ALT);
@@ -54,45 +61,69 @@ public final class ClientMoves {
         }
         @SubscribeEvent
         public static void keys(RegisterKeyMappingsEvent e) { e.register(HEAVY); e.register(ROLL); }
+        @SubscribeEvent
+        public static void layers(EntityRenderersEvent.AddLayers e) { Trail.addLayers(e); }
     }
 
     @SuppressWarnings("unchecked")
-    static void play(int entity, Move move) {
+    static void play(int entity, Move move, float yaw) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(entity) instanceof AbstractClientPlayer p)) return;
         var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess.getPlayerAssociatedData(p).get(LAYER);
         KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(SoulsMoves.ID, move.id()));
         if (layer == null || anim == null) return;
-        var player = new KeyframeAnimationPlayer(anim)
-                .setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL)
-                .setFirstPersonConfiguration(new FirstPersonConfiguration(true, true, true, true));
-        if (move == Move.ROLL) player.setFirstPersonMode(FirstPersonMode.NONE);
-        layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.INOUTSINE), player);
-        if (p == mc.player) {
-            current = move;
-            age = 0;
-            if (move == Move.ROLL) {
-                LocalPlayer me = mc.player;
-                float f = me.input.forwardImpulse, l = me.input.leftImpulse;
-                if (f == 0 && l == 0) f = 1;
-                Vec3 dir = new Vec3(l, 0, f).normalize().yRot(-me.getYRot() * ((float) Math.PI / 180F));
-                rollX = (float) dir.x;
-                rollZ = (float) dir.z;
-                me.setYRot((float) Math.toDegrees(Math.atan2(-dir.x, dir.z))); // vira para onde rola
-            }
+
+        // modificador de velocidade (usado no hit-stop), um por camada
+        SpeedModifier speed = SPEEDS.get(p);
+        if (speed == null) {
+            speed = new SpeedModifier(1F);
+            layer.addModifierBefore(speed);
+            SPEEDS.put(p, speed);
         }
+        speed.speed = 1F;
+
+        // FirstPersonMode.NONE: a primeira pessoa continua igual à do jogo
+        var anim3rd = new KeyframeAnimationPlayer(anim).setFirstPersonMode(FirstPersonMode.NONE);
+        Active before = ACTIVE.get(entity);
+        if (before != null && before.move.spin) layer.setAnimation(anim3rd); // misturar após um giro "desgiraria"
+        else layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.INOUTSINE), anim3rd);
+
+        Active a = new Active();
+        a.move = move; a.yaw = yaw; a.speed = speed; a.swing = ++swingCounter;
+        ACTIVE.put(entity, a);
+    }
+
+    static void hitStop(int entity, int ticks) {
+        Active a = ACTIVE.get(entity);
+        if (a == null) return;
+        a.hitStop = ticks;
+        a.speed.speed = 0.08F;
+    }
+
+    private static boolean weapon(Item item) { return item instanceof SwordItem || item instanceof AxeItem; }
+
+    private static void send(LocalPlayer p, int type) {
+        // a entrada pode estar reduzida durante o golpe: ler as teclas direto
+        Minecraft mc = Minecraft.getInstance();
+        float f = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+        float l = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+        boolean moving = f != 0 || l != 0;
+        float yaw = moving ? p.getYRot() - (float) Math.toDegrees(Math.atan2(l, f)) : p.getYRot();
+        SoulsMoves.NET.sendToServer(new SoulsMoves.Request(type, yaw, moving));
     }
 
     @Mod.EventBusSubscriber(modid = SoulsMoves.ID, value = Dist.CLIENT)
     public static final class Events {
+        /** No chão e olhando para um bloco (sem estar lutando), o clique minera. */
+        private static boolean mining(Minecraft mc) {
+            return mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK
+                    && mc.player.onGround() && !ACTIVE.containsKey(mc.player.getId()) && !mc.player.isSprinting();
+        }
+
         @SubscribeEvent
         public static void attack(InputEvent.InteractionKeyMappingTriggered e) {
             Minecraft mc = Minecraft.getInstance();
-            if (!e.isAttack() || mc.player == null) return;
-            var item = mc.player.getMainHandItem().getItem();
-            if (!(item instanceof SwordItem || item instanceof AxeItem)) return;
-            // olhando para um bloco: minerar normalmente
-            if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) return;
+            if (!e.isAttack() || mc.player == null || !weapon(mc.player.getMainHandItem().getItem()) || mining(mc)) return;
             e.setSwingHand(false);
             e.setCanceled(true);
         }
@@ -100,47 +131,78 @@ public final class ClientMoves {
         @SubscribeEvent
         public static void tick(TickEvent.ClientTickEvent e) {
             Minecraft mc = Minecraft.getInstance();
-            if (e.phase != TickEvent.Phase.START || mc.player == null || mc.isPaused()) return;
-            var item = mc.player.getMainHandItem().getItem();
-            boolean weapon = item instanceof SwordItem || item instanceof AxeItem;
-            boolean block = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
+            if (mc.level == null || mc.player == null) { ACTIVE.clear(); SPEEDS.clear(); Trail.clear(); return; }
+            if (e.phase != TickEvent.Phase.START || mc.isPaused()) return;
+            LocalPlayer p = mc.player;
             // lê o clique antes do jogo consumir
-            if (weapon && !block && mc.screen == null) {
+            if (mc.screen == null && weapon(p.getMainHandItem().getItem()) && !mining(mc)) {
                 boolean clicked = false;
                 while (mc.options.keyAttack.consumeClick()) clicked = true;
-                if (clicked) SoulsMoves.NET.sendToServer(new SoulsMoves.Request(0));
+                if (clicked) send(p, SoulsMoves.LIGHT);
             }
-            while (HEAVY.consumeClick()) SoulsMoves.NET.sendToServer(new SoulsMoves.Request(1));
-            while (ROLL.consumeClick()) SoulsMoves.NET.sendToServer(new SoulsMoves.Request(2));
-            if (current == null) return;
-            LocalPlayer p = mc.player;
-            age++;
-            if (current == Move.ROLL && age <= 9) {
-                double speed = 0.55 - age * 0.035;
-                p.setDeltaMovement(rollX * speed, p.getDeltaMovement().y, rollZ * speed);
-            } else if (current != Move.ROLL && age == current.impact - 2 && p.onGround()) {
-                Vec3 step = Vec3.directionFromRotation(0, p.getYRot()).scale(current == Move.SWORD_HEAVY ? 0.7 : 0.25);
+            while (HEAVY.consumeClick()) send(p, SoulsMoves.HEAVY);
+            while (ROLL.consumeClick()) send(p, SoulsMoves.DODGE);
+
+            for (Iterator<Map.Entry<Integer, Active>> it = ACTIVE.entrySet().iterator(); it.hasNext(); ) {
+                var entry = it.next();
+                Active a = entry.getValue();
+                if (a.hitStop > 0) {
+                    if (--a.hitStop == 0) a.speed.speed = 1F;
+                    continue;
+                }
+                a.age++;
+                if (entry.getKey() == p.getId()) local(mc, p, a);
+                if (a.age >= a.move.length) it.remove();
+            }
+        }
+
+        /** Movimento do próprio jogador: rolamento, avanço dos golpes e mergulho. */
+        private static void local(Minecraft mc, LocalPlayer p, Active a) {
+            Move m = a.move;
+            Vec3 dir = Vec3.directionFromRotation(0, a.yaw);
+            double vy = p.getDeltaMovement().y;
+            if (m == Move.ROLL && a.age <= 11) {
+                double s = 0.58 - a.age * 0.033;
+                p.setDeltaMovement(dir.x * s, vy, dir.z * s);
+            } else if (m == Move.BACKSTEP && a.age <= 6) {
+                double s = -(0.55 - a.age * 0.06);
+                Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
+                p.setDeltaMovement(look.x * s, vy, look.z * s);
+            } else if (m.isAir()) {
+                p.setDeltaMovement(p.getDeltaMovement().x * 0.8, a.age < 4 ? 0.12 : -1.1, p.getDeltaMovement().z * 0.8);
+            } else if (a.age == m.lungeAt && m.lunge > 0 && p.onGround()) {
+                Vec3 step = Vec3.directionFromRotation(0, p.getYRot()).scale(m.lunge);
                 p.setDeltaMovement(p.getDeltaMovement().add(step));
             }
-            if (age >= current.length) current = null;
+            // em primeira pessoa, só o balanço normal da mão, no momento do golpe
+            if (mc.options.getCameraType().isFirstPerson()) {
+                for (int h : m.hits) if (a.age == Math.max(1, h - 2)) p.swing(InteractionHand.MAIN_HAND);
+            }
         }
 
         @SubscribeEvent
         public static void slow(MovementInputUpdateEvent e) {
-            if (current == null) return;
-            float k = current == Move.ROLL ? 0F : 0.25F;
+            Active a = ACTIVE.get(e.getEntity().getId());
+            if (a == null) return;
+            float k = a.move.isDodge() || a.move.isAir() ? 0F : a.age >= a.move.chain ? 0.7F : 0.2F;
             e.getInput().forwardImpulse *= k;
             e.getInput().leftImpulse *= k;
-            e.getInput().jumping = false;
+            if (a.age < a.move.cancel) e.getInput().jumping = false;
+        }
+
+        /** Vira o corpo (não a câmera) para a direção do golpe ou da esquiva. */
+        @SubscribeEvent
+        public static void face(RenderPlayerEvent.Pre e) {
+            Active a = ACTIVE.get(e.getEntity().getId());
+            if (a == null) return;
+            var p = e.getEntity();
+            float yaw = a.move == Move.ROLL ? a.yaw : p.getViewYRot(e.getPartialTick());
+            p.yBodyRot = yaw;
+            p.yBodyRotO = yaw;
+            Trail.beforePlayer(p, e.getPoseStack());
         }
 
         @SubscribeEvent
-        public static void hud(RenderGuiOverlayEvent.Post e) {
-            if (!e.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) return;
-            int x = e.getWindow().getGuiScaledWidth() / 2 - 91, y = e.getWindow().getGuiScaledHeight() - 62;
-            if (stamina >= 100) return;
-            e.getGuiGraphics().fill(x - 1, y - 1, x + 83, y + 5, 0xC0000000);
-            e.getGuiGraphics().fill(x, y, x + (int) (82 * stamina / 100F), y + 4, 0xFF4CAF50);
-        }
+        public static void world(RenderLevelStageEvent e) { Trail.render(e); }
     }
 }

@@ -1,6 +1,12 @@
 package dev.souls.moves;
 
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,80 +16,135 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.network.PacketDistributor;
 import java.util.*;
 
-/** Regras no servidor: combo, stamina, janela de acerto e invencibilidade do rolamento. */
+/** Regras no servidor: combos, cancelamentos, janelas de acerto e invencibilidade da esquiva. */
 public final class Combat {
+    private static final Move[] SWORD = {Move.SWORD_1, Move.SWORD_2, Move.SWORD_3, Move.SWORD_4, Move.SWORD_5};
+    private static final Move[] AXE = {Move.AXE_1, Move.AXE_2, Move.AXE_3, Move.AXE_4};
+    private static final int COMBO_WINDOW = 14;
+
     private static final class State {
         Move move; ItemStack weapon = ItemStack.EMPTY;
-        int age, combo, comboWindow, queued = -1, regenDelay;
-        float stamina = 100, sent = -1;
+        int age, combo, comboWindow, afterDodge, afterHeavy, hitStop;
+        SoulsMoves.Request queued;
     }
     private static final Map<UUID, State> STATES = new HashMap<>();
 
-    static void request(ServerPlayer p, int type) {
-        if (type < 0 || type > 2 || p.isSpectator() || !p.isAlive() || p.isPassenger()) return;
+    static void request(ServerPlayer p, SoulsMoves.Request r) {
+        if (r.type() < 0 || r.type() > 2 || !Float.isFinite(r.yaw())
+                || p.isSpectator() || !p.isAlive() || p.isPassenger()) return;
         State s = STATES.computeIfAbsent(p.getUUID(), k -> new State());
-        if (s.move != null) {
-            // guarda o comando apertado no fim do golpe (input buffer)
-            if (s.move.length - s.age <= 8) s.queued = type;
-            return;
-        }
-        start(p, s, type);
+        if (s.move == null) { start(p, s, r); return; }
+        if (s.move.isAir()) return;
+        s.queued = r; // o último comando apertado fica guardado (input buffer)
+        tryQueued(p, s);
     }
 
-    private static void start(ServerPlayer p, State s, int type) {
+    private static void tryQueued(ServerPlayer p, State s) {
+        if (s.queued == null || s.move == null) return;
+        int from = s.queued.type() == SoulsMoves.DODGE ? s.move.cancel : s.move.chain;
+        if (s.age < from) return;
+        SoulsMoves.Request r = s.queued;
+        finish(s);
+        start(p, s, r);
+    }
+
+    private static void finish(State s) {
+        if (s.move == null) return;
+        if (s.move.isDodge()) s.afterDodge = 8;
+        if (s.move == Move.SWORD_HEAVY) s.afterHeavy = COMBO_WINDOW;
+        s.comboWindow = COMBO_WINDOW;
+        s.move = null; s.queued = null; s.hitStop = 0;
+    }
+
+    private static void start(ServerPlayer p, State s, SoulsMoves.Request r) {
         ItemStack item = p.getMainHandItem();
         Move m;
-        if (type == 2) {
+        if (r.type() == SoulsMoves.DODGE) {
             if (!p.onGround()) return;
-            m = Move.ROLL;
-        } else if (item.getItem() instanceof SwordItem) {
-            Move[] combo = {Move.SWORD_1, Move.SWORD_2, Move.SWORD_3};
+            m = r.moving() ? Move.ROLL : Move.BACKSTEP;
+        } else {
+            boolean sword = item.getItem() instanceof SwordItem;
+            if (!sword && !(item.getItem() instanceof AxeItem)) return;
+            boolean airborne = !p.onGround() && !p.getAbilities().flying && !p.isFallFlying()
+                    && !p.isInWater() && !p.onClimbable();
             if (s.comboWindow <= 0) s.combo = 0;
-            m = type == 1 ? Move.SWORD_HEAVY : combo[s.combo % 3];
-        } else if (item.getItem() instanceof AxeItem) {
-            if (s.comboWindow <= 0) s.combo = 0;
-            m = type == 1 ? Move.AXE_HEAVY : (s.combo % 2 == 0 ? Move.AXE_1 : Move.AXE_2);
-        } else return;
-        if (s.stamina <= 0) return; // como em souls: basta ter um pouco para agir
-        s.stamina = Math.max(0, s.stamina - m.stamina);
-        s.regenDelay = 20;
-        s.combo = type == 0 ? s.combo + 1 : 0;
+            if (airborne) {
+                m = sword ? Move.SWORD_AIR : Move.AXE_AIR;
+            } else if (s.afterDodge > 0) {
+                m = sword ? Move.SWORD_ROLL : Move.AXE_ROLL;
+            } else if (r.type() == SoulsMoves.HEAVY) {
+                m = !sword ? Move.AXE_HEAVY : s.afterHeavy > 0 ? Move.SWORD_LAUNCH : Move.SWORD_HEAVY;
+            } else if (p.isSprinting() && s.combo == 0) {
+                m = sword ? Move.SWORD_RUN : Move.AXE_RUN;
+            } else {
+                Move[] combo = sword ? SWORD : AXE;
+                m = combo[s.combo % combo.length];
+                s.combo++;
+            }
+            if (r.type() == SoulsMoves.HEAVY) s.combo = 0;
+        }
+        s.afterDodge = 0; s.afterHeavy = 0;
         s.move = m; s.age = 0; s.weapon = item;
-        SoulsMoves.broadcast(p, m);
+        SoulsMoves.broadcast(p, new SoulsMoves.Play(p.getId(), m.ordinal(), r.yaw()));
     }
 
     @SubscribeEvent
     public static void tick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         State s = STATES.computeIfAbsent(p.getUUID(), k -> new State());
-        if (s.move != null) {
-            s.age++;
-            boolean sameWeapon = s.weapon == p.getMainHandItem();
-            if (s.move != Move.ROLL && s.age == s.move.impact && sameWeapon) hit(p, s.move);
-            if (s.age >= s.move.length) {
-                s.move = null;
-                s.comboWindow = 12;
-                if (s.queued >= 0) { int q = s.queued; s.queued = -1; start(p, s, q); }
-            }
-        } else if (s.comboWindow > 0) s.comboWindow--;
-        if (s.regenDelay > 0) s.regenDelay--;
-        else if (s.move == null) s.stamina = Math.min(100, s.stamina + 2F);
-        if (s.sent != s.stamina) {
-            s.sent = s.stamina;
-            SoulsMoves.NET.send(PacketDistributor.PLAYER.with(() -> p), new SoulsMoves.Stamina(s.stamina));
+        if (s.afterDodge > 0) s.afterDodge--;
+        if (s.afterHeavy > 0) s.afterHeavy--;
+        if (s.move == null) {
+            if (s.comboWindow > 0) s.comboWindow--;
+            return;
         }
+        if (!p.isAlive()) { s.move = null; s.queued = null; return; }
+        if (s.hitStop > 0) { s.hitStop--; return; }
+        s.age++;
+        Move m = s.move;
+        boolean sameWeapon = s.weapon == p.getMainHandItem();
+
+        if (m.isAir()) { // mergulha até tocar o chão e então esmaga
+            p.fallDistance = 0;
+            if (p.onGround() && s.age >= 2 && sameWeapon) {
+                s.move = m == Move.SWORD_AIR ? Move.SWORD_LAND : Move.AXE_LAND;
+                s.age = 0;
+                SoulsMoves.broadcast(p, new SoulsMoves.Play(p.getId(), s.move.ordinal(), p.getYRot()));
+                slam(p);
+            } else if (s.age >= m.length || p.isInWater() || !sameWeapon) finish(s);
+            return;
+        }
+
+        if (!m.isDodge() && sameWeapon) {
+            if (s.age == m.trailStart + 1) {
+                boolean axe = s.weapon.getItem() instanceof AxeItem;
+                sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, (axe ? 0.65F : 1.05F) + p.getRandom().nextFloat() * 0.2F);
+            }
+            for (int h : m.hits) if (s.age == h) {
+                if (hit(p, m)) {
+                    s.hitStop = m.damage >= 1.4F ? 3 : 2;
+                    SoulsMoves.broadcast(p, new SoulsMoves.HitStop(p.getId(), s.hitStop));
+                }
+                if (m == Move.AXE_4 || m == Move.SWORD_5 || m == Move.AXE_RUN) slam(p);
+            }
+        }
+        if (s.age >= m.length) {
+            SoulsMoves.Request r = s.queued;
+            finish(s);
+            if (r != null) start(p, s, r);
+        } else tryQueued(p, s);
     }
 
-    private static void hit(ServerPlayer p, Move m) {
-        double reach = m == Move.SWORD_HEAVY ? 4.2 : 3.4;
+    private static boolean hit(ServerPlayer p, Move m) {
+        double reach = m.reach;
         Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
         double minDot = Math.cos(Math.toRadians(m.arc / 2.0));
         boolean landed = false;
@@ -95,19 +156,49 @@ public final class Combat {
             if (m.arc < 360 && to.lengthSqr() > 0.01 && to.normalize().dot(look) < minDot) continue;
             float dmg = (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE) * m.damage
                     + EnchantmentHelper.getDamageBonus(p.getMainHandItem(), t.getMobType());
+            // sem isso, os golpes rápidos do combo seriam ignorados pela invulnerabilidade
+            t.invulnerableTime = 0;
             if (t.hurt(p.damageSources().playerAttack(p), dmg)) {
-                t.knockback(m.damage * 0.35, -to.x, -to.z);
+                int fire = EnchantmentHelper.getFireAspect(p);
+                if (fire > 0) t.setSecondsOnFire(fire * 4);
+                t.knockback(m.knockback, -to.x, -to.z);
+                if (m.lift > 0) {
+                    Vec3 v = t.getDeltaMovement();
+                    t.setDeltaMovement(v.x, m.lift, v.z);
+                }
+                t.hurtMarked = true;
+                ((ServerLevel) p.level()).sendParticles(ParticleTypes.CRIT,
+                        t.getX(), t.getY() + t.getBbHeight() * 0.6, t.getZ(), 14, 0.2, 0.25, 0.2, 0.45);
                 landed = true;
             }
         }
-        if (landed) p.getMainHandItem().hurtAndBreak(1, p, x -> x.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        if (landed) {
+            sound(p, m.damage >= 1.4F ? SoundEvents.PLAYER_ATTACK_CRIT : SoundEvents.PLAYER_ATTACK_STRONG, 0.9F, 0.85F);
+            p.getMainHandItem().hurtAndBreak(1, p, x -> x.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        }
+        return landed;
+    }
+
+    /** Poeira e estrondo no chão (não quebra blocos). */
+    private static void slam(ServerPlayer p) {
+        BlockState ground = p.level().getBlockState(p.blockPosition().below());
+        if (ground.isAir()) return;
+        Vec3 c = p.position().add(Vec3.directionFromRotation(0, p.getYRot()).scale(1.2));
+        ((ServerLevel) p.level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground),
+                c.x, p.getY() + 0.1, c.z, 40, 0.8, 0.05, 0.8, 0.15);
+        sound(p, SoundEvents.ANVIL_LAND, 0.25F, 0.6F);
+    }
+
+    private static void sound(ServerPlayer p, SoundEvent s, float volume, float pitch) {
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), s, SoundSource.PLAYERS, volume, pitch);
     }
 
     @SubscribeEvent
     public static void iframes(LivingAttackEvent e) {
         State s = STATES.get(e.getEntity().getUUID());
-        if (s != null && s.move == Move.ROLL && s.age >= 1 && s.age <= 9
-                && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) e.setCanceled(true);
+        if (s == null || s.move == null || !s.move.isDodge() || e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        int last = s.move == Move.ROLL ? 10 : 7;
+        if (s.age >= 1 && s.age <= last) e.setCanceled(true);
     }
 
     @SubscribeEvent

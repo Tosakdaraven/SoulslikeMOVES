@@ -1,24 +1,29 @@
-# Souls Moves (Forge 1.20.1)
+# Souls Moves 0.2 (Forge 1.20.1)
+
+Combate soulslike / hack'n slash, sem estamina.
 
 ## Como compilar
-1. Baixe o MDK do Forge 1.20.1 e extraia numa pasta.
-2. Apague a pasta `src` do MDK e copie este projeto por cima (substitua os arquivos).
-3. Com Java 17: `gradlew runClient` para testar ou `gradlew build` para gerar o jar em `build/libs`.
-4. No jogo normal, instale junto o Player Animator (Forge 1.20.1). O bendy-lib é opcional e faz cotovelos e joelhos dobrarem.
-Num servidor dedicado, o Player Animator só é necessário nos clientes.
+- **GitHub Actions:** envie o conteúdo desta pasta para a raiz do repositório (mantendo as pastas, inclusive `.github`).
+  Baixe o jar em Actions > build > Artifacts.
+- **No PC:** use o MDK do Forge 1.20.1 com este projeto por cima e rode `gradlew build` (Java 17).
+
+Instale junto o **Player Animator** (Forge 1.20.1). O **bendy-lib** é opcional (dobra cotovelos e joelhos).
 
 ## Controles
-| Ação | Tecla |
+| Comando | Golpe |
 |---|---|
-| Ataque leve (combo) | Clique esquerdo |
-| Ataque pesado | R |
-| Rolamento | Alt esquerdo (usa a direção do WASD) |
+| Clique esquerdo (repetido) | Combo: espada 5 golpes, machado 4 |
+| R | Pesado (espada: estocada; machado: ciclone) |
+| R, R (espada) | Estocada + corte que lança o alvo |
+| Correndo + clique | Investida |
+| No ar + clique | Mergulho com impacto em área |
+| Alt esquerdo + WASD | Rolamento |
+| Alt esquerdo parado | Recuo |
+| Clique/R durante a esquiva | Contra-ataque |
 
-Olhando para um bloco ao alcance, o clique esquerdo minera normalmente.
+No chão, parado e olhando para um bloco, o clique minera normalmente.
+Em primeira pessoa a visão é a do jogo normal (só o balanço da mão); animações e rastro aparecem em terceira pessoa (F5).
+O rastro é azulado na espada, laranja no machado e roxo em armas encantadas.
 
 ## Ajustes
-- Tempos, dano, stamina e arco: `Move.java`.
-- Poses: `anim.py` (rode `python3 anim.py` para regerar os JSON). O `length` precisa bater com o do `Move.java`.
-
-## Limitações desta versão
-Sem parry, sem mira travada (lock-on) e sem animações de andar/correr. Só `SwordItem` e `AxeItem`.
+Poses, tempos, dano e alcance ficam em `anim.py`. Rode `python3 anim.py` para regerar os JSON e o `Move.java`.
