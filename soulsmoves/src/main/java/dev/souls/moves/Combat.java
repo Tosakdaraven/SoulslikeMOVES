@@ -251,6 +251,18 @@ public final class Combat {
             attacker.setDeltaMovement(0, attacker.getDeltaMovement().y, 0);
             if (attacker instanceof net.minecraft.world.entity.Mob mob) mob.setTarget(null);
             p.displayClientMessage(Component.literal("§ePARRY!"), true);
+            if (p.level() instanceof ServerLevel mundo) {
+                net.minecraft.world.phys.Vec3 meio = p.position().add(
+                        p.getLookAngle().multiply(1, 0, 1).normalize().scale(0.8)).add(0, 1.2, 0);
+                mundo.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                        meio.x, meio.y, meio.z, 24, 0.35, 0.35, 0.35, 0.25);
+                mundo.sendParticles(net.minecraft.core.particles.ParticleTypes.FLASH,
+                        meio.x, meio.y, meio.z, 1, 0, 0, 0, 0);
+                mundo.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK,
+                        meio.x, meio.y, meio.z, 2, 0.2, 0.2, 0.2, 0);
+            }
+            attacker.knockback(0.7, p.getX() - attacker.getX(), p.getZ() - attacker.getZ());
+            SoulsMoves.broadcast(p, new SoulsMoves.HitStop(p.getId(), 3));
             p.level().playSound(null, p.blockPosition(),
                     net.minecraft.sounds.SoundEvents.ANVIL_LAND,
                     net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.8F);

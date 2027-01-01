@@ -148,6 +148,22 @@ public final class ClientMoves {
                     && weapon(p.getMainHandItem());
             if (defendendo != defendendoAntes) {
                 defendendoAntes = defendendo;
+                if (defendendo) {
+                    var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess
+                            .getPlayerAssociatedData(p).get(LAYER);
+                    var anim = PlayerAnimationRegistry.getAnimation(
+                            new ResourceLocation(SoulsMoves.ID, "guard"));
+                    if (layer != null && anim != null) {
+                        layer.replaceAnimationWithFade(
+                                AbstractFadeModifier.standardFadeIn(2, Ease.INOUTSINE),
+                                new KeyframeAnimationPlayer(anim)
+                                        .setFirstPersonMode(FirstPersonMode.NONE));
+                    }
+                } else {
+                    var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess
+                            .getPlayerAssociatedData(p).get(LAYER);
+                    if (layer != null) layer.setAnimation(null);
+                }
                 SoulsMoves.NET.sendToServer(new SoulsMoves.Request(
                         defendendo ? SoulsMoves.DEFEND_ON : SoulsMoves.DEFEND_OFF,
                         p.getYRot(), false));
