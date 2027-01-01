@@ -4,13 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -28,6 +26,23 @@ import net.minecraftforge.fml.common.Mod;
 public final class LockOn {
     private static LivingEntity target;
     private static int semVisao;
+    private static Double sensibilidadeAntiga;
+
+    private static void travarMouse(boolean travar) {
+        Minecraft mc = Minecraft.getInstance();
+        if (travar && sensibilidadeAntiga == null) {
+            sensibilidadeAntiga = mc.options.sensitivity().get();
+            mc.options.sensitivity().set(0.0);
+        } else if (!travar && sensibilidadeAntiga != null) {
+            mc.options.sensitivity().set(sensibilidadeAntiga);
+            sensibilidadeAntiga = null;
+        }
+    }
+
+    private static void soltar() {
+        target = null;
+        travarMouse(false);
+    }
 
     private LockOn() {}
 
@@ -37,7 +52,7 @@ public final class LockOn {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (target != null) {
-            target = null;
+            soltar();
             mc.player.displayClientMessage(Component.literal("§7Mira solta."), true);
             return;
         }
@@ -61,6 +76,7 @@ public final class LockOn {
         }
         target = melhor;
         semVisao = 0;
+        travarMouse(melhor != null);
         mc.player.displayClientMessage(Component.literal(melhor != null
                 ? "§cMira fixa em " + melhor.getName().getString() + " (H solta)"
                 : "§7Nenhum inimigo na mira."), true);
@@ -74,11 +90,11 @@ public final class LockOn {
         LocalPlayer p = mc.player;
         if (!target.isAlive() || target.level() != p.level()
                 || p.distanceTo(target) > 32) {
-            target = null;
+            soltar();
             return;
         }
         if (!p.hasLineOfSight(target)) {
-            if (++semVisao > 60) { target = null; return; }
+            if (++semVisao > 60) { soltar(); return; }
         } else semVisao = 0;
 
         Vec3 alvo = target.getEyePosition().add(0, -0.2, 0);
@@ -102,12 +118,25 @@ public final class LockOn {
         PoseStack pose = e.getPoseStack();
         pose.pushPose();
         pose.translate(pos.x, pos.y, pos.z);
-        VertexConsumer vc = mc.renderBuffers().bufferSource().getBuffer(RenderType.lines());
-        double s = 0.16;
-        // losango vermelho sobre a cabeça do alvo
-        LevelRenderer.renderLineBox(pose, vc, new AABB(-s, -s, -s, s, s, s),
-                1F, 0.15F, 0.15F, 1F);
+        // seta vermelha 50% transparente apontando para a cabeça do alvo,
+        // virada para a câmera
+        pose.mulPose(e.getCamera().rotation());
+        VertexConsumer vc = mc.renderBuffers().bufferSource()
+                .getBuffer(RenderType.debugQuads());
+        var m = pose.last().pose();
+        float w = 0.22F, topo = 0.34F, meio = 0.10F, ponta = -0.18F;
+        int r = 255, g = 30, b = 30, a = 128;
+        // haste da seta
+        vc.vertex(m, -0.07F, topo, 0).color(r, g, b, a).endVertex();
+        vc.vertex(m, 0.07F, topo, 0).color(r, g, b, a).endVertex();
+        vc.vertex(m, 0.07F, meio, 0).color(r, g, b, a).endVertex();
+        vc.vertex(m, -0.07F, meio, 0).color(r, g, b, a).endVertex();
+        // ponta da seta (triângulo como quad degenerado)
+        vc.vertex(m, -w, meio, 0).color(r, g, b, a).endVertex();
+        vc.vertex(m, w, meio, 0).color(r, g, b, a).endVertex();
+        vc.vertex(m, 0, ponta, 0).color(r, g, b, a).endVertex();
+        vc.vertex(m, 0, ponta, 0).color(r, g, b, a).endVertex();
         pose.popPose();
-        mc.renderBuffers().bufferSource().endBatch(RenderType.lines());
+        mc.renderBuffers().bufferSource().endBatch(RenderType.debugQuads());
     }
 }

@@ -1,7 +1,6 @@
 package dev.souls.moves;
 
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -65,9 +64,17 @@ public final class MobAnim {
         WRAPPED.add(renderer);
         try {
             if (!(renderer.getModel() instanceof HumanoidModel)) return;
-            Field rootField = Model.class.getDeclaredField("root");
-            rootField.setAccessible(true);
-            ModelPart root = (ModelPart) rootField.get(renderer.getModel());
+            HumanoidModel<?> original = (HumanoidModel<?>) renderer.getModel();
+            // monta uma raiz com as MESMAS partes do modelo original
+            java.util.Map<String, ModelPart> partes = new java.util.HashMap<>();
+            partes.put("head", original.head);
+            partes.put("hat", original.hat);
+            partes.put("body", original.body);
+            partes.put("right_arm", original.rightArm);
+            partes.put("left_arm", original.leftArm);
+            partes.put("right_leg", original.rightLeg);
+            partes.put("left_leg", original.leftLeg);
+            ModelPart root = new ModelPart(partes, java.util.List.of());
             Field modelField = LivingEntityRenderer.class.getDeclaredField("model");
             modelField.setAccessible(true);
             modelField.set(renderer, new SoulsModel<>(root));
