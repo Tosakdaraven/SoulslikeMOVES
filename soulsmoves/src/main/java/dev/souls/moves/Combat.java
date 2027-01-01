@@ -37,6 +37,7 @@ public final class Combat {
         Move move; ItemStack weapon = ItemStack.EMPTY;
         int age, combo, comboWindow, afterDodge, afterHeavy, hitStop;
         long defendStart = -1;
+        final Set<Integer> jaAcertou = new HashSet<>();
         SoulsMoves.Request queued;
     }
     private static final Map<UUID, State> STATES = new HashMap<>();
@@ -46,6 +47,9 @@ public final class Combat {
             State st = STATES.computeIfAbsent(p.getUUID(), k -> new State());
             st.defendStart = r.type() == SoulsMoves.DEFEND_ON
                     ? p.level().getGameTime() : -1;
+            if (r.type() == SoulsMoves.DEFEND_ON) {
+                p.displayClientMessage(Component.literal("§bDefendendo"), true);
+            }
             return;
         }
         if (r.type() < 0 || r.type() > 2 || !Float.isFinite(r.yaw())
@@ -102,7 +106,7 @@ public final class Combat {
             if (r.type() == SoulsMoves.HEAVY) s.combo = 0;
         }
         s.afterDodge = 0; s.afterHeavy = 0;
-        s.move = m; s.age = 0; s.weapon = item;
+        s.move = m; s.age = 0; s.weapon = item; s.jaAcertou.clear();
         SoulsMoves.broadcast(p, new SoulsMoves.Play(p.getId(), m.ordinal(), r.yaw()));
     }
 
@@ -139,7 +143,7 @@ public final class Combat {
                 sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, (axe ? 0.65F : 1.05F) + p.getRandom().nextFloat() * 0.2F);
             }
             for (int h : m.hits) if (s.age == h) {
-                if (hit(p, m)) {
+                if (hit(p, m, s)) {
                     s.hitStop = m.damage >= 1.4F ? 3 : 2;
                     SoulsMoves.broadcast(p, new SoulsMoves.HitStop(p.getId(), s.hitStop));
                 }
@@ -153,13 +157,14 @@ public final class Combat {
         } else tryQueued(p, s);
     }
 
-    private static boolean hit(ServerPlayer p, Move m) {
+    private static boolean hit(ServerPlayer p, Move m, State s) {
         double reach = m.reach;
         Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
         double minDot = Math.cos(Math.toRadians(m.arc / 2.0));
         boolean landed = false;
         for (LivingEntity t : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach, 1.5, reach))) {
-            if (t == p || !t.isAlive() || p.isAlliedTo(t) || !p.hasLineOfSight(t)) continue;
+            if (t == p || !t.isAlive() || p.isAlliedTo(t) || !p.hasLineOfSight(t)
+                    || s.jaAcertou.contains(t.getId())) continue;
             if (t instanceof Player other && !p.canHarmPlayer(other)) continue;
             Vec3 to = t.position().subtract(p.position()).multiply(1, 0, 1);
             if (to.length() - t.getBbWidth() / 2 > reach) continue;
@@ -169,6 +174,7 @@ public final class Combat {
             // sem isso, os golpes rápidos do combo seriam ignorados pela invulnerabilidade
             t.invulnerableTime = 0;
             if (t.hurt(p.damageSources().playerAttack(p), dmg)) {
+                s.jaAcertou.add(t.getId());
                 int fire = EnchantmentHelper.getFireAspect(p);
                 if (fire > 0) t.setSecondsOnFire(fire * 4);
                 t.knockback(m.knockback, -to.x, -to.z);
@@ -236,9 +242,9 @@ public final class Combat {
         if (!(e.getSource().getEntity() instanceof LivingEntity attacker)) return;
         // precisa estar de frente para quem atacou
         net.minecraft.world.phys.Vec3 dir = attacker.position().subtract(p.position()).normalize();
-        if (p.getLookAngle().dot(dir) < 0.2) return;
+        if (p.getLookAngle().multiply(1,0,1).normalize().dot(dir.multiply(1,0,1).normalize()) < -0.2) return;
         long agora = p.level().getGameTime();
-        if (agora - s.defendStart <= 6) {
+        if (agora - s.defendStart <= 10) {
             e.setCanceled(true);
             attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 10, false, true));
             attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20, 10, false, true));

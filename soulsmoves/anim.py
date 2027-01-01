@@ -195,7 +195,7 @@ move('sword_heavy',30,[(0,REST),
     (13,'b y-68 p6 Z0.18;ra p-52 y68 r24 b115;ri p-60;la p-96 y32 b5;'+WIDE),
     (16,HV),(22,'b y34 p-22 Z-0.62;ra p-88 y-32;ri p-90;la p44 r-52;'+LUNGE),
     (26,'b y15 p-8 Z-0.25;ra p-55 b35;ri p-45;la p10;'+G)],
-    chain=19,cancel=20,hits=(16,),trail=(13,19),dmg=2.0,arc=45,reach=4.4,lunge=0.85,lunge_at=13,knock=1.0)
+    chain=19,cancel=20,hits=(13,16,18),trail=(13,19),dmg=2.0,arc=110,reach=4.6,lunge=0.85,lunge_at=13,knock=1.0)
 # continuação do pesado (aperte R de novo): corte ascendente que lança o alvo
 move('sword_launch',24,[(0,HV),
     (5,'b y45 p-26;ra p-8 y-45 b25;ri p-75;la p-30 r-30;rl p-55 b70;ll p35 b60'),

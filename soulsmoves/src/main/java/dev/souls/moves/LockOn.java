@@ -143,6 +143,16 @@ public final class LockOn {
                 Math.sqrt(dir.x * dir.x + dir.z * dir.z)));
         p.setYRot(yawAlvo);
         p.setXRot(Mth.clamp(pitchAlvo, -60, 60));
+        // Shoulder Surfing: a câmera dele tem rotação própria, força nela também
+        try {
+            Class<?> cls = Class.forName(
+                    "com.github.exopandora.shouldersurfing.api.client.IShoulderSurfing");
+            Object instancia = cls.getMethod("getInstance").invoke(null);
+            Object camera = cls.getMethod("getCamera").invoke(instancia);
+            camera.getClass().getMethod("setYRot", float.class).invoke(camera, yawAlvo);
+            camera.getClass().getMethod("setXRot", float.class)
+                    .invoke(camera, Mth.clamp(pitchAlvo, -60, 60));
+        } catch (Exception ignored) {}
         p.yBodyRot = yawAlvo;
         p.yHeadRot = yawAlvo;
     }
