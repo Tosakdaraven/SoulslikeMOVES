@@ -22,7 +22,7 @@ public final class Weapons {
     private Weapons() {}
 
     public static boolean isSword(ItemStack stack) {
-        if (stack.isEmpty()) return false;
+        if (stack.isEmpty() || isSpear(stack)) return false;
         Item item = stack.getItem();
         if (item instanceof SwordItem || stack.is(SWORDS)) return true;
         return isWeaponLike(stack) && nameHas(item, "sword", "blade", "katana", "rapier",
