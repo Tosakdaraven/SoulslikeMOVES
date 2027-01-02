@@ -293,8 +293,8 @@ public final class Combat {
         State s = STATES.get(p.getUUID());
         if (s == null || s.defendStart < 0) return;
         if (!Weapons.isWeapon(p.getMainHandItem())
-                && !Weapons.isShield(p.getMainHandItem())
-                && !Weapons.isShield(p.getOffhandItem())) return;
+                || Weapons.isShield(p.getMainHandItem())
+                || Weapons.isShield(p.getOffhandItem())) return;
         if (!(e.getSource().getEntity() instanceof LivingEntity attacker)) return;
         // precisa estar de frente para quem atacou
         net.minecraft.world.phys.Vec3 dir = attacker.position().subtract(p.position()).normalize();

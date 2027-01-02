@@ -174,10 +174,11 @@ public final class ClientMoves {
                 if (!dashAtivo()) send(p, SoulsMoves.DODGE);
             }
             while (LOCK.consumeClick()) LockOn.toggle();
+            // defesa/parry só com arma: escudo tem a defesa própria dele
             boolean defendendo = mc.screen == null && mc.options.keyUse.isDown()
-                    && (weapon(p.getMainHandItem())
-                    || Weapons.isShield(p.getMainHandItem())
-                    || Weapons.isShield(p.getOffhandItem()));
+                    && weapon(p.getMainHandItem())
+                    && !Weapons.isShield(p.getMainHandItem())
+                    && !Weapons.isShield(p.getOffhandItem());
             if (defendendo != defendendoAntes) {
                 defendendoAntes = defendendo;
                 if (defendendo) {
