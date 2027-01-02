@@ -44,6 +44,7 @@ public final class ClientMoves {
     private static final Map<AbstractClientPlayer, SpeedModifier> SPEEDS = new WeakHashMap<>();
     private static int swingCounter;
     private static boolean defendendoAntes;
+    private static boolean puxandoArcoAntes;
 
     static final KeyMapping HEAVY = key("heavy", GLFW.GLFW_KEY_R);
     static final KeyMapping ROLL = key("roll", GLFW.GLFW_KEY_LEFT_ALT);
@@ -169,7 +170,9 @@ public final class ClientMoves {
             }
             while (LOCK.consumeClick()) LockOn.toggle();
             boolean defendendo = mc.screen == null && mc.options.keyUse.isDown()
-                    && weapon(p.getMainHandItem());
+                    && (weapon(p.getMainHandItem())
+                    || Weapons.isShield(p.getMainHandItem())
+                    || Weapons.isShield(p.getOffhandItem()));
             if (defendendo != defendendoAntes) {
                 defendendoAntes = defendendo;
                 if (defendendo) {
@@ -191,6 +194,26 @@ public final class ClientMoves {
                 SoulsMoves.NET.sendToServer(new SoulsMoves.Request(
                         defendendo ? SoulsMoves.DEFEND_ON : SoulsMoves.DEFEND_OFF,
                         p.getYRot(), false));
+            }
+
+            // Arco normal animado: enquanto puxa a corda, pose soulslike.
+            boolean puxandoArco = p.isUsingItem() && Weapons.isBow(p.getUseItem());
+            if (puxandoArco != puxandoArcoAntes && !ACTIVE.containsKey(p.getId())) {
+                puxandoArcoAntes = puxandoArco;
+                var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess
+                        .getPlayerAssociatedData(p).get(LAYER);
+                if (layer != null) {
+                    if (puxandoArco) {
+                        var anim = PlayerAnimationRegistry.getAnimation(
+                                new ResourceLocation(SoulsMoves.ID, "bow_draw"));
+                        if (anim != null) layer.replaceAnimationWithFade(
+                                AbstractFadeModifier.standardFadeIn(2, Ease.INOUTSINE),
+                                new KeyframeAnimationPlayer(anim)
+                                        .setFirstPersonMode(FirstPersonMode.NONE));
+                    } else {
+                        layer.setAnimation(null);
+                    }
+                }
             }
 
             for (Iterator<Map.Entry<Integer, Active>> it = ACTIVE.entrySet().iterator(); it.hasNext(); ) {

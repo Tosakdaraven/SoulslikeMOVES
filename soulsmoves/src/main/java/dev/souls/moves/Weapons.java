@@ -43,8 +43,19 @@ public final class Weapons {
         return nameHas(item, "bow", "arco");
     }
 
+    public static boolean isSpear(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return nameHas(stack.getItem(), "spear", "lanca", "lança", "pike", "halberd");
+    }
+
+    public static boolean isShield(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.getItem() instanceof net.minecraft.world.item.ShieldItem) return true;
+        return nameHas(stack.getItem(), "shield", "escudo");
+    }
+
     public static boolean isWeapon(ItemStack stack) {
-        return isSword(stack) || isAxe(stack);
+        return isSword(stack) || isAxe(stack) || isSpear(stack);
     }
 
     private static boolean isWeaponLike(ItemStack stack) {

@@ -51,6 +51,7 @@ public class SoulsMoves {
     }
 
     public SoulsMoves() {
+        Spears.registrar(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());
         NET.registerMessage(0, Request.class,
                 (m, b) -> { b.writeByte(m.type); b.writeFloat(m.yaw); b.writeBoolean(m.moving); },
                 (FriendlyByteBuf b) -> new Request(b.readByte(), b.readFloat(), b.readBoolean()), Request::handle);

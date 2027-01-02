@@ -35,6 +35,7 @@ public final class Combat {
             Move.DUAL_SWORD_3, Move.DUAL_SWORD_4, Move.DUAL_SWORD_5};
     private static final Move[] DUAL_AXE = {Move.DUAL_AXE_1, Move.DUAL_AXE_2,
             Move.DUAL_AXE_3, Move.DUAL_AXE_4};
+    private static final Move[] SPEAR = {Move.SPEAR_1, Move.SPEAR_2, Move.SPEAR_3, Move.SPEAR_4};
     private static final int COMBO_WINDOW = 14;
 
     private static final class State {
@@ -98,22 +99,23 @@ public final class Combat {
                 SoulsMoves.broadcast(p, new SoulsMoves.Play(p.getId(), m.ordinal(), r.yaw()));
                 return;
             }
-            if (!sword && !Weapons.isAxe(item)) return;
+            boolean spear = Weapons.isSpear(item);
+            if (!sword && !spear && !Weapons.isAxe(item)) return;
             boolean airborne = !p.onGround() && !p.getAbilities().flying && !p.isFallFlying()
                     && !p.isInWater() && !p.onClimbable();
             if (s.comboWindow <= 0) s.combo = 0;
             if (airborne) {
-                m = sword ? Move.SWORD_AIR : Move.AXE_AIR;
+                m = spear ? Move.SPEAR_2 : sword ? Move.SWORD_AIR : Move.AXE_AIR;
             } else if (s.afterDodge > 0) {
-                m = sword ? Move.SWORD_ROLL : Move.AXE_ROLL;
+                m = spear ? Move.SPEAR_3 : sword ? Move.SWORD_ROLL : Move.AXE_ROLL;
             } else if (r.type() == SoulsMoves.HEAVY) {
-                m = !sword ? Move.AXE_HEAVY : s.afterHeavy > 0 ? Move.SWORD_LAUNCH : Move.SWORD_HEAVY;
+                m = spear ? Move.SPEAR_HEAVY : !sword ? Move.AXE_HEAVY : s.afterHeavy > 0 ? Move.SWORD_LAUNCH : Move.SWORD_HEAVY;
             } else if (p.isSprinting() && s.combo == 0) {
-                m = sword ? Move.SWORD_RUN : Move.AXE_RUN;
+                m = spear ? Move.SPEAR_3 : sword ? Move.SWORD_RUN : Move.AXE_RUN;
             } else {
                 boolean dual = sword ? Weapons.isSword(p.getOffhandItem())
                         : Weapons.isAxe(p.getOffhandItem());
-                Move[] combo = dual ? (sword ? DUAL_SWORD : DUAL_AXE)
+                Move[] combo = spear ? SPEAR : dual ? (sword ? DUAL_SWORD : DUAL_AXE)
                         : (sword ? SWORD : AXE);
                 m = combo[s.combo % combo.length];
                 s.combo++;
@@ -159,6 +161,7 @@ public final class Combat {
             }
             for (int h : m.hits) if (s.age == h) {
                 if (m == Move.BOW_HEAVY) chuvaDeFlechas(p);
+                else if (m.spin && Weapons.isSpear(s.weapon)) { s.jaAcertou.clear(); hit(p, m, s); }
                 else if (hit(p, m, s)) {
                     s.hitStop = m.damage >= 1.4F ? 3 : 2;
                     SoulsMoves.broadcast(p, new SoulsMoves.HitStop(p.getId(), s.hitStop));
@@ -290,7 +293,9 @@ public final class Combat {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         State s = STATES.get(p.getUUID());
         if (s == null || s.defendStart < 0) return;
-        if (!Weapons.isWeapon(p.getMainHandItem())) return;
+        if (!Weapons.isWeapon(p.getMainHandItem())
+                && !Weapons.isShield(p.getMainHandItem())
+                && !Weapons.isShield(p.getOffhandItem())) return;
         if (!(e.getSource().getEntity() instanceof LivingEntity attacker)) return;
         // precisa estar de frente para quem atacou
         net.minecraft.world.phys.Vec3 dir = attacker.position().subtract(p.position()).normalize();
