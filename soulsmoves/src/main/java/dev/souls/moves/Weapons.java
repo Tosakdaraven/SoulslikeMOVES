@@ -26,8 +26,14 @@ public final class Weapons {
         return nameHas(stack.getItem(), "spear", "lanca", "lança", "pike", "halberd", "trident");
     }
 
+    public static boolean isLongsword(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return nameHas(stack.getItem(), "longsword", "long_sword", "espada_longa",
+                "espadalonga", "greatsword", "espada_grande", "claymore", "zweihander");
+    }
+
     public static boolean isSword(ItemStack stack) {
-        if (stack.isEmpty() || isSpear(stack)) return false;
+        if (stack.isEmpty() || isSpear(stack) || isLongsword(stack)) return false;
         Item item = stack.getItem();
         if (item instanceof SwordItem || stack.is(SWORDS)) return true;
         return isWeaponLike(stack) && nameHas(item, "sword", "blade", "katana", "rapier",
@@ -55,7 +61,7 @@ public final class Weapons {
     }
 
     public static boolean isWeapon(ItemStack stack) {
-        return isSword(stack) || isAxe(stack) || isSpear(stack);
+        return isSword(stack) || isAxe(stack) || isSpear(stack) || isLongsword(stack);
     }
 
     private static boolean isWeaponLike(ItemStack stack) {
