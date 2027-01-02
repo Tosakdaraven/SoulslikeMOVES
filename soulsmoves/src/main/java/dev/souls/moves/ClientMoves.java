@@ -100,7 +100,14 @@ public final class ClientMoves {
 
     private static boolean longsword(AbstractClientPlayer p) { return Weapons.isLongsword(p.getMainHandItem()); }
 
-    /** Com escudo na outra mão a espada longa usa o moveset de uma mão. */
+    private static boolean spear(AbstractClientPlayer p) { return Weapons.isSpear(p.getMainHandItem()); }
+
+    /** Nome da postura/moveset próprio da arma na mão, ou null se ela não tiver um. */
+    private static String family(AbstractClientPlayer p) {
+        return longsword(p) ? "longsword" : spear(p) ? "spear" : null;
+    }
+
+    /** Com escudo na outra mão, espada longa e lança usam o moveset de uma mão. */
     private static String variant(AbstractClientPlayer p) {
         return Weapons.isShield(p.getOffhandItem()) ? "_shield" : "";
     }
@@ -114,9 +121,10 @@ public final class ClientMoves {
     private static void stance(AbstractClientPlayer p, boolean defending) {
         var layer = layer(p, STANCE_LAYER);
         if (layer == null) return;
-        boolean show = longsword(p) && !defending && !ACTIVE.containsKey(p.getId()) && !p.isUsingItem()
+        String family = family(p);
+        boolean show = family != null && !defending && !ACTIVE.containsKey(p.getId()) && !p.isUsingItem()
                 && !p.swinging && !p.isSwimming() && !p.isFallFlying() && !p.isSleeping() && !p.isPassenger();
-        String name = show ? "longsword_idle" + variant(p) : null;
+        String name = show ? family + "_idle" + variant(p) : null;
         if (Objects.equals(name, STANCES.get(layer))) return;
         STANCES.put(layer, name);
         var anim = name == null ? null : animation(name);
@@ -128,11 +136,11 @@ public final class ClientMoves {
     static void play(int entity, Move move, float yaw) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(entity) instanceof AbstractClientPlayer p)) return;
-        boolean longa = longsword(p);
+        boolean longa = family(p) != null;
         var layer = layer(p, longa ? LONG_LAYER : LAYER);
         var other = layer(p, longa ? LAYER : LONG_LAYER);
         if (other != null) other.setAnimation(null);
-        String name = move.name().startsWith("LONGSWORD") ? move.id() + variant(p) : move.id();
+        String name = move.name().startsWith("LONGSWORD") || move.name().startsWith("SPEAR") ? move.id() + variant(p) : move.id();
         KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(SoulsMoves.ID, name));
         if (layer == null || anim == null) return;
 

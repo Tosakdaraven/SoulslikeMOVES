@@ -30,5 +30,9 @@ Sem escudo usa as duas mãos; com escudo na mão esquerda usa um moveset de uma 
 Essas animações vêm de `espada_longa.py` (precisa de numpy e scipy), que não altera o `Move.java`.
 Não rode o `anim.py` sem antes atualizá-lo: ele está atrás do `Move.java` e apagaria golpes (duplas, lança, arco e espada longa).
 
+## Lança
+Mesmo esquema: duas mãos sem escudo, uma mão com escudo, e postura parada. Geradas por `lanca.py`
+(precisa do `espada_longa.py` ao lado).
+
 ## Ajustes
 Poses, tempos, dano e alcance ficam em `anim.py`. Rode `python3 anim.py` para regerar os JSON e o `Move.java`.
