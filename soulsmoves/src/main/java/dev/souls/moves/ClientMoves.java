@@ -34,6 +34,10 @@ import java.util.*;
 
 public final class ClientMoves {
     private static final ResourceLocation LAYER = new ResourceLocation(SoulsMoves.ID, "combat");
+    // Espada longa: camadas próprias, acima das poses de outros mods (o mod "armas" usa 1000 e 1500)
+    private static final ResourceLocation LONG_LAYER = new ResourceLocation(SoulsMoves.ID, "longsword");
+    private static final ResourceLocation STANCE_LAYER = new ResourceLocation(SoulsMoves.ID, "longsword_stance");
+    private static final Map<ModifierLayer<IAnimation>, String> STANCES = new WeakHashMap<>();
 
     /** Golpe em andamento de um jogador (o próprio ou outro). */
     static final class Active {
@@ -41,7 +45,7 @@ public final class ClientMoves {
         SpeedModifier speed;
     }
     static final Map<Integer, Active> ACTIVE = new HashMap<>();
-    private static final Map<AbstractClientPlayer, SpeedModifier> SPEEDS = new WeakHashMap<>();
+    private static final Map<ModifierLayer<IAnimation>, SpeedModifier> SPEEDS = new WeakHashMap<>();
     private static int swingCounter;
     private static boolean defendendoAntes;
     private static boolean puxandoArcoAntes;
@@ -80,6 +84,8 @@ public final class ClientMoves {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent e) {
             PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 42, player -> new ModifierLayer<IAnimation>());
+            PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LONG_LAYER, 1600, player -> new ModifierLayer<IAnimation>());
+            PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(STANCE_LAYER, 1100, player -> new ModifierLayer<IAnimation>());
         }
         @SubscribeEvent
         public static void keys(RegisterKeyMappingsEvent e) { e.register(HEAVY); e.register(ROLL); e.register(LOCK); }
@@ -88,19 +94,54 @@ public final class ClientMoves {
     }
 
     @SuppressWarnings("unchecked")
+    private static ModifierLayer<IAnimation> layer(AbstractClientPlayer p, ResourceLocation id) {
+        return (ModifierLayer<IAnimation>) PlayerAnimationAccess.getPlayerAssociatedData(p).get(id);
+    }
+
+    private static boolean longsword(AbstractClientPlayer p) { return Weapons.isLongsword(p.getMainHandItem()); }
+
+    /** Com escudo na outra mão a espada longa usa o moveset de uma mão. */
+    private static String variant(AbstractClientPlayer p) {
+        return Weapons.isShield(p.getOffhandItem()) ? "_shield" : "";
+    }
+
+    private static KeyframeAnimationPlayer animation(String name) {
+        KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(SoulsMoves.ID, name));
+        return anim == null ? null : (KeyframeAnimationPlayer) new KeyframeAnimationPlayer(anim);
+    }
+
+    /** Postura parada da espada longa: só braços e espada, as pernas continuam andando. */
+    private static void stance(AbstractClientPlayer p, boolean defending) {
+        var layer = layer(p, STANCE_LAYER);
+        if (layer == null) return;
+        boolean show = longsword(p) && !defending && !ACTIVE.containsKey(p.getId()) && !p.isUsingItem()
+                && !p.swinging && !p.isSwimming() && !p.isFallFlying() && !p.isSleeping() && !p.isPassenger();
+        String name = show ? "longsword_idle" + variant(p) : null;
+        if (Objects.equals(name, STANCES.get(layer))) return;
+        STANCES.put(layer, name);
+        var anim = name == null ? null : animation(name);
+        if (anim != null) anim.setFirstPersonMode(FirstPersonMode.NONE);
+        layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(4, Ease.INOUTSINE), anim);
+    }
+
+    @SuppressWarnings("unchecked")
     static void play(int entity, Move move, float yaw) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(entity) instanceof AbstractClientPlayer p)) return;
-        var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess.getPlayerAssociatedData(p).get(LAYER);
-        KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(SoulsMoves.ID, move.id()));
+        boolean longa = longsword(p);
+        var layer = layer(p, longa ? LONG_LAYER : LAYER);
+        var other = layer(p, longa ? LAYER : LONG_LAYER);
+        if (other != null) other.setAnimation(null);
+        String name = move.name().startsWith("LONGSWORD") ? move.id() + variant(p) : move.id();
+        KeyframeAnimation anim = PlayerAnimationRegistry.getAnimation(new ResourceLocation(SoulsMoves.ID, name));
         if (layer == null || anim == null) return;
 
         // modificador de velocidade (usado no hit-stop), um por camada
-        SpeedModifier speed = SPEEDS.get(p);
+        SpeedModifier speed = SPEEDS.get(layer);
         if (speed == null) {
             speed = new SpeedModifier(1F);
             layer.addModifierBefore(speed);
-            SPEEDS.put(p, speed);
+            SPEEDS.put(layer, speed);
         }
         speed.speed = 1F;
 
@@ -158,7 +199,7 @@ public final class ClientMoves {
         @SubscribeEvent
         public static void tick(TickEvent.ClientTickEvent e) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null || mc.player == null) { ACTIVE.clear(); SPEEDS.clear(); Trail.clear(); return; }
+            if (mc.level == null || mc.player == null) { ACTIVE.clear(); SPEEDS.clear(); STANCES.clear(); Trail.clear(); return; }
             if (e.phase != TickEvent.Phase.START || mc.isPaused()) return;
             LocalPlayer p = mc.player;
             // lê o clique antes do jogo consumir
@@ -182,20 +223,18 @@ public final class ClientMoves {
             if (defendendo != defendendoAntes) {
                 defendendoAntes = defendendo;
                 if (defendendo) {
-                    var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess
-                            .getPlayerAssociatedData(p).get(LAYER);
-                    var anim = PlayerAnimationRegistry.getAnimation(
-                            new ResourceLocation(SoulsMoves.ID, "guard"));
+                    boolean longa = longsword(p);
+                    var layer = layer(p, longa ? LONG_LAYER : LAYER);
+                    var anim = animation(longa ? "longsword_guard" : "guard");
                     if (layer != null && anim != null) {
-                        layer.replaceAnimationWithFade(
-                                AbstractFadeModifier.standardFadeIn(2, Ease.INOUTSINE),
-                                new KeyframeAnimationPlayer(anim)
-                                        .setFirstPersonMode(FirstPersonMode.NONE));
+                        anim.setFirstPersonMode(FirstPersonMode.NONE);
+                        layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.INOUTSINE), anim);
                     }
                 } else {
-                    var layer = (ModifierLayer<IAnimation>) PlayerAnimationAccess
-                            .getPlayerAssociatedData(p).get(LAYER);
+                    var layer = layer(p, LAYER);
                     if (layer != null) layer.setAnimation(null);
+                    var longLayer = layer(p, LONG_LAYER);
+                    if (longLayer != null) longLayer.setAnimation(null);
                 }
                 SoulsMoves.NET.sendToServer(new SoulsMoves.Request(
                         defendendo ? SoulsMoves.DEFEND_ON : SoulsMoves.DEFEND_OFF,
@@ -233,6 +272,8 @@ public final class ClientMoves {
                 if (entry.getKey() == p.getId()) local(mc, p, a);
                 if (a.age >= a.move.length) it.remove();
             }
+
+            for (AbstractClientPlayer other : mc.level.players()) stance(other, other == p && defendendo);
         }
 
         /** Movimento do próprio jogador: rolamento, avanço dos golpes e mergulho. */

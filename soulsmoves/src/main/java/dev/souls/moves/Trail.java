@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.registries.ForgeRegistries;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.core.util.Vec3f;
 import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
@@ -98,8 +99,12 @@ final class Trail {
             boolean axe = Weapons.isAxe(stack);
             Matrix4f local = new Matrix4f(INVERSE).mul(pose.last().pose());
             Vec3 origin = p.getPosition(partial);
-            Vec3 base = toWorld(local, origin, axe ? 0.5F : 0.3F, axe ? 0.5F : 0.3F);
-            Vec3 tip = toWorld(local, origin, 1.08F, 1.08F);
+            // a espada longa do mod "armas" é um modelo em pé; as outras armas são desenhadas na diagonal
+            var id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            boolean upright = id != null && id.toString().equals("armas:espada_longa");
+            Vec3 base = upright ? toWorld(local, origin, 0.5F, 0.15F)
+                    : toWorld(local, origin, axe ? 0.5F : 0.3F, axe ? 0.5F : 0.3F);
+            Vec3 tip = upright ? toWorld(local, origin, 0.5F, 1.95F) : toWorld(local, origin, 1.08F, 1.08F);
             pose.popPose();
 
             double time = p.level().getGameTime() + partial;

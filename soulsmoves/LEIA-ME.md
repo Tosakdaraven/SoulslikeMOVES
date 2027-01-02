@@ -25,5 +25,10 @@ No chão, parado e olhando para um bloco, o clique minera normalmente.
 Em primeira pessoa a visão é a do jogo normal (só o balanço da mão); animações e rastro aparecem em terceira pessoa (F5).
 O rastro é azulado na espada, laranja no machado e roxo em armas encantadas.
 
+## Espada longa
+Sem escudo usa as duas mãos; com escudo na mão esquerda usa um moveset de uma mão, além de posturas paradas próprias.
+Essas animações vêm de `espada_longa.py` (precisa de numpy e scipy), que não altera o `Move.java`.
+Não rode o `anim.py` sem antes atualizá-lo: ele está atrás do `Move.java` e apagaria golpes (duplas, lança, arco e espada longa).
+
 ## Ajustes
 Poses, tempos, dano e alcance ficam em `anim.py`. Rode `python3 anim.py` para regerar os JSON e o `Move.java`.
