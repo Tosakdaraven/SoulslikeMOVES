@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="soulsmoves"
+version="1.5.0"
+displayName="Souls Moves"
+description="Combate e movimentação no estilo soulslike."
+[[dependencies.soulsmoves]]
+modId="playeranimator"
+mandatory=true
+versionRange="[1.0.2-rc1,)"
+ordering="NONE"
+side="CLIENT"
