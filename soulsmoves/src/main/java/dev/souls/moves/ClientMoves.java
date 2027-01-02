@@ -12,6 +12,7 @@ import dev.kosmx.playerAnim.core.util.Ease;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -102,13 +103,22 @@ public final class ClientMoves {
 
     private static boolean spear(AbstractClientPlayer p) { return Weapons.isSpear(p.getMainHandItem()); }
 
+    private static boolean katana(AbstractClientPlayer p) { return Weapons.isKatana(p.getMainHandItem()); }
+
+    /** A katana do mod "armas" usa o botão direito para os cortes no ar, então não entra em defesa. */
+    private static boolean armasKatana(ItemStack stack) {
+        var id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return id != null && id.toString().equals("armas:katana");
+    }
+
     /** Nome da postura/moveset próprio da arma na mão, ou null se ela não tiver um. */
     private static String family(AbstractClientPlayer p) {
-        return longsword(p) ? "longsword" : spear(p) ? "spear" : null;
+        return katana(p) ? "katana" : longsword(p) ? "longsword" : spear(p) ? "spear" : null;
     }
 
     /** Com escudo na outra mão, espada longa e lança usam o moveset de uma mão. */
     private static String variant(AbstractClientPlayer p) {
+        if (katana(p)) return "";      // a katana é sempre de duas mãos
         return Weapons.isShield(p.getOffhandItem()) ? "_shield" : "";
     }
 
@@ -226,14 +236,15 @@ public final class ClientMoves {
             // defesa/parry só com arma: escudo tem a defesa própria dele
             boolean defendendo = mc.screen == null && mc.options.keyUse.isDown()
                     && weapon(p.getMainHandItem())
+                    && !armasKatana(p.getMainHandItem())
                     && !Weapons.isShield(p.getMainHandItem())
                     && !Weapons.isShield(p.getOffhandItem());
             if (defendendo != defendendoAntes) {
                 defendendoAntes = defendendo;
                 if (defendendo) {
-                    boolean longa = longsword(p);
+                    boolean longa = longsword(p) || katana(p);
                     var layer = layer(p, longa ? LONG_LAYER : LAYER);
-                    var anim = animation(longa ? "longsword_guard" : "guard");
+                    var anim = animation(katana(p) ? "katana_guard" : longa ? "longsword_guard" : "guard");
                     if (layer != null && anim != null) {
                         anim.setFirstPersonMode(FirstPersonMode.NONE);
                         layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.INOUTSINE), anim);

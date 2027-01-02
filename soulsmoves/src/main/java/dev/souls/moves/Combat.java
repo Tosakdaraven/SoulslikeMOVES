@@ -38,6 +38,7 @@ public final class Combat {
     private static final Move[] SPEAR = {Move.SPEAR_1, Move.SPEAR_2, Move.SPEAR_3, Move.SPEAR_4};
     private static final Move[] LONGSWORD = {Move.LONGSWORD_1, Move.LONGSWORD_2,
             Move.LONGSWORD_3, Move.LONGSWORD_4};
+    private static final Move[] KATANA = {Move.KATANA_1, Move.KATANA_2, Move.KATANA_3, Move.KATANA_4};
     private static final int COMBO_WINDOW = 14;
 
     private static final class State {
@@ -96,6 +97,7 @@ public final class Combat {
             boolean spear = Weapons.isSpear(item);
             boolean longa = Weapons.isLongsword(item);
             boolean sword = Weapons.isSword(item);
+            boolean katana = Weapons.isKatana(item);
             if (Weapons.isBow(item)) {
                 if (r.type() != SoulsMoves.HEAVY) return;
                 m = Move.BOW_HEAVY;
@@ -105,22 +107,22 @@ public final class Combat {
                 SoulsMoves.broadcast(p, new SoulsMoves.Play(p.getId(), m.ordinal(), r.yaw()));
                 return;
             }
-            if (!sword && !spear && !longa && !Weapons.isAxe(item)) return;
+            if (!sword && !spear && !longa && !katana && !Weapons.isAxe(item)) return;
             boolean airborne = !p.onGround() && !p.getAbilities().flying && !p.isFallFlying()
                     && !p.isInWater() && !p.onClimbable();
             if (s.comboWindow <= 0) s.combo = 0;
             if (airborne) {
-                m = longa ? Move.LONGSWORD_3 : spear ? Move.SPEAR_3 : sword ? Move.SWORD_AIR : Move.AXE_AIR;
+                m = katana ? Move.KATANA_1 : longa ? Move.LONGSWORD_3 : spear ? Move.SPEAR_3 : sword ? Move.SWORD_AIR : Move.AXE_AIR;
             } else if (s.afterDodge > 0) {
-                m = longa ? Move.LONGSWORD_1 : spear ? Move.SPEAR_1 : sword ? Move.SWORD_ROLL : Move.AXE_ROLL;
+                m = katana ? Move.KATANA_2 : longa ? Move.LONGSWORD_1 : spear ? Move.SPEAR_1 : sword ? Move.SWORD_ROLL : Move.AXE_ROLL;
             } else if (r.type() == SoulsMoves.HEAVY) {
-                m = longa ? Move.LONGSWORD_HEAVY : spear ? Move.SPEAR_HEAVY : !sword ? Move.AXE_HEAVY : s.afterHeavy > 0 ? Move.SWORD_LAUNCH : Move.SWORD_HEAVY;
+                m = katana ? Move.KATANA_HEAVY : longa ? Move.LONGSWORD_HEAVY : spear ? Move.SPEAR_HEAVY : !sword ? Move.AXE_HEAVY : s.afterHeavy > 0 ? Move.SWORD_LAUNCH : Move.SWORD_HEAVY;
             } else if (p.isSprinting() && s.combo == 0) {
-                m = longa ? Move.LONGSWORD_2 : spear ? Move.SPEAR_1 : sword ? Move.SWORD_RUN : Move.AXE_RUN;
+                m = katana ? Move.KATANA_3 : longa ? Move.LONGSWORD_2 : spear ? Move.SPEAR_1 : sword ? Move.SWORD_RUN : Move.AXE_RUN;
             } else {
                 boolean dual = sword ? Weapons.isSword(p.getOffhandItem())
                         : Weapons.isAxe(p.getOffhandItem());
-                Move[] combo = longa ? LONGSWORD : spear ? SPEAR : dual ? (sword ? DUAL_SWORD : DUAL_AXE)
+                Move[] combo = katana ? KATANA : longa ? LONGSWORD : spear ? SPEAR : dual ? (sword ? DUAL_SWORD : DUAL_AXE)
                         : (sword ? SWORD : AXE);
                 m = combo[s.combo % combo.length];
                 s.combo++;

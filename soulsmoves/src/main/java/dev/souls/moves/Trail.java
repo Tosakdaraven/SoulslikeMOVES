@@ -102,11 +102,12 @@ final class Trail {
             // a espada longa do mod "armas" é um modelo em pé; as outras armas são desenhadas na diagonal
             var id = ForgeRegistries.ITEMS.getKey(stack.getItem());
             boolean upright = id != null && id.toString().equals("armas:espada_longa");
+            boolean armasKatana = id != null && id.toString().equals("armas:katana");
             // lanças do mod "armas": o rastro sai só da ponta
             boolean lance = id != null && id.getNamespace().equals("armas") && id.getPath().startsWith("lanca_");
-            Vec3 base = lance ? toWorld(local, origin, 0.5F, 1.15F) : upright ? toWorld(local, origin, 0.5F, 0.15F)
+            Vec3 base = armasKatana ? toWorld(local, origin, 0.5F, 0.2F) : lance ? toWorld(local, origin, 0.5F, 1.15F) : upright ? toWorld(local, origin, 0.5F, 0.15F)
                     : toWorld(local, origin, axe ? 0.5F : 0.3F, axe ? 0.5F : 0.3F);
-            Vec3 tip = lance ? toWorld(local, origin, 0.5F, 2.0F) : upright ? toWorld(local, origin, 0.5F, 1.95F) : toWorld(local, origin, 1.08F, 1.08F);
+            Vec3 tip = armasKatana ? toWorld(local, origin, 0.58F, 1.93F) : lance ? toWorld(local, origin, 0.5F, 2.0F) : upright ? toWorld(local, origin, 0.5F, 1.95F) : toWorld(local, origin, 1.08F, 1.08F);
             pose.popPose();
 
             double time = p.level().getGameTime() + partial;

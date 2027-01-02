@@ -37,6 +37,7 @@ public final class MobAnim {
     private static final String[] AXE = {"axe_1", "axe_2", "axe_3", "axe_4"};
     private static final String[] SPEAR = {"spear_1", "spear_2", "spear_3", "spear_4"};
     private static final String[] LONGSWORD = {"longsword_1", "longsword_2", "longsword_3", "longsword_4"};
+    private static final String[] KATANA = {"katana_1", "katana_2", "katana_3", "katana_4"};
 
     private MobAnim() {}
 
@@ -58,12 +59,13 @@ public final class MobAnim {
             boolean espada = Weapons.isSword(entity.getMainHandItem());
             if (!espada && !Weapons.isAxe(entity.getMainHandItem())
                     && !Weapons.isSpear(entity.getMainHandItem())
-                    && !Weapons.isLongsword(entity.getMainHandItem())) return;
+                    && !Weapons.isLongsword(entity.getMainHandItem())
+                    && !Weapons.isKatana(entity.getMainHandItem())) return;
 
             Estado e = estados.computeIfAbsent(entity.getId(), k -> new Estado());
             // ataque novo: próximo golpe do combo, mesma animação do player
             if (entity.swingTime > 0 && entity.tickCount - e.ultimoSwing > 10) {
-                String[] combo = Weapons.isLongsword(entity.getMainHandItem()) ? LONGSWORD : Weapons.isSpear(entity.getMainHandItem()) ? SPEAR : espada ? SWORD : AXE;
+                String[] combo = Weapons.isKatana(entity.getMainHandItem()) ? KATANA : Weapons.isLongsword(entity.getMainHandItem()) ? LONGSWORD : Weapons.isSpear(entity.getMainHandItem()) ? SPEAR : espada ? SWORD : AXE;
                 KeyframeAnimation dados = PlayerAnimationRegistry.getAnimation(
                         new ResourceLocation(SoulsMoves.ID, combo[e.combo % combo.length]));
                 e.combo++;

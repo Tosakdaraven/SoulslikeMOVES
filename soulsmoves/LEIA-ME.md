@@ -34,5 +34,9 @@ Não rode o `anim.py` sem antes atualizá-lo: ele está atrás do `Move.java` e 
 Mesmo esquema: duas mãos sem escudo, uma mão com escudo, e postura parada. Geradas por `lanca.py`
 (precisa do `espada_longa.py` ao lado).
 
+## Katana
+Sempre de duas mãos, com golpes próprios (`katana_*`), gerados por `katana.py`. Com a `armas:katana`, o botão
+direito fica para os cortes no ar do mod "armas" (sem defesa/parry).
+
 ## Ajustes
 Poses, tempos, dano e alcance ficam em `anim.py`. Rode `python3 anim.py` para regerar os JSON e o `Move.java`.
