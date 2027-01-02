@@ -33,7 +33,12 @@ public enum Move {
     DUAL_AXE_2(24, 16, 14, 8, 15, 1.50F, 150, 3.6, 0.35, 9, 0.8, 0.0, false, new int[]{13}),
     DUAL_AXE_3(28, 19, 16, 10, 18, 1.80F, 120, 3.7, 0.4, 11, 1.0, 0.4, false, new int[]{16}),
     DUAL_AXE_4(34, 26, 22, 12, 24, 2.40F, 360, 4.1, 0.5, 14, 1.3, 0.0, true, new int[]{18}),
-    BOW_HEAVY(26, 18, 16, 12, 16, 1.00F, 60, 32.0, 0.0, 0, 0.4, 0.0, false, new int[]{15});
+    BOW_HEAVY(26, 18, 16, 12, 16, 1.00F, 60, 32.0, 0.0, 0, 0.4, 0.0, false, new int[]{15}),
+    SPEAR_1(16, 10, 9, 5, 11, 1.05F, 80, 4.6, 0.5, 5, 0.55, 0.0, false, new int[]{8}),
+    SPEAR_2(18, 12, 10, 6, 14, 1.15F, 120, 4.4, 0.4, 6, 0.6, 0.0, false, new int[]{9, 13}),
+    SPEAR_3(24, 17, 14, 8, 19, 1.50F, 140, 4.2, 0.35, 10, 0.8, 0.0, false, new int[]{17}),
+    SPEAR_4(24, 17, 14, 6, 21, 1.40F, 360, 4.4, 0.4, 8, 0.75, 0.0, true, new int[]{12, 20}),
+    SPEAR_HEAVY(26, 19, 16, 10, 20, 2.10F, 70, 5.2, 0.9, 11, 1.1, 0.0, false, new int[]{16});
 
     public final int length, chain, cancel, trailStart, trailEnd, arc, lungeAt;
     public final float damage;

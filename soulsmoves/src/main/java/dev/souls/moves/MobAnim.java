@@ -35,6 +35,7 @@ public final class MobAnim {
     private static final Set<Object> WRAPPED = Collections.newSetFromMap(new WeakHashMap<>());
     private static final String[] SWORD = {"sword_1", "sword_2", "sword_3", "sword_4", "sword_5"};
     private static final String[] AXE = {"axe_1", "axe_2", "axe_3", "axe_4"};
+    private static final String[] SPEAR = {"spear_1", "spear_2", "spear_3", "spear_4"};
 
     private MobAnim() {}
 
@@ -54,12 +55,13 @@ public final class MobAnim {
                               float ageInTicks, float netHeadYaw, float headPitch) {
             super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
             boolean espada = Weapons.isSword(entity.getMainHandItem());
-            if (!espada && !Weapons.isAxe(entity.getMainHandItem())) return;
+            if (!espada && !Weapons.isAxe(entity.getMainHandItem())
+                    && !Weapons.isSpear(entity.getMainHandItem())) return;
 
             Estado e = estados.computeIfAbsent(entity.getId(), k -> new Estado());
             // ataque novo: próximo golpe do combo, mesma animação do player
             if (entity.swingTime > 0 && entity.tickCount - e.ultimoSwing > 10) {
-                String[] combo = espada ? SWORD : AXE;
+                String[] combo = Weapons.isSpear(entity.getMainHandItem()) ? SPEAR : espada ? SWORD : AXE;
                 KeyframeAnimation dados = PlayerAnimationRegistry.getAnimation(
                         new ResourceLocation(SoulsMoves.ID, combo[e.combo % combo.length]));
                 e.combo++;
