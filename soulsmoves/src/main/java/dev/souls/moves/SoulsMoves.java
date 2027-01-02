@@ -17,12 +17,12 @@ import java.util.function.Supplier;
 public class SoulsMoves {
     public static final String ID = "soulsmoves";
     public static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(ID, "main"), () -> "2", "2"::equals, "2"::equals);
+            new ResourceLocation(ID, "main"), () -> "3", "3"::equals, "3"::equals);
 
     public static final int LIGHT = 0, HEAVY = 1, DODGE = 2, DEFEND_ON = 3, DEFEND_OFF = 4;
 
     /** Cliente -> servidor. yaw = direção do WASD; moving = false vira recuo. */
-    public record Request(int type, float yaw, boolean moving) {
+    public record Request(int type, float yaw, boolean moving, double alvoX, double alvoY, double alvoZ) {
         static void handle(Request m, Supplier<NetworkEvent.Context> c) {
             c.get().enqueueWork(() -> {
                 ServerPlayer p = c.get().getSender();
@@ -52,8 +52,8 @@ public class SoulsMoves {
 
     public SoulsMoves() {
         NET.registerMessage(0, Request.class,
-                (m, b) -> { b.writeByte(m.type); b.writeFloat(m.yaw); b.writeBoolean(m.moving); },
-                (FriendlyByteBuf b) -> new Request(b.readByte(), b.readFloat(), b.readBoolean()), Request::handle);
+                (m, b) -> { b.writeByte(m.type); b.writeFloat(m.yaw); b.writeBoolean(m.moving); b.writeDouble(m.alvoX); b.writeDouble(m.alvoY); b.writeDouble(m.alvoZ); },
+                (FriendlyByteBuf b) -> new Request(b.readByte(), b.readFloat(), b.readBoolean(), b.readDouble(), b.readDouble(), b.readDouble()), Request::handle);
         NET.registerMessage(1, Play.class,
                 (m, b) -> { b.writeInt(m.entity); b.writeByte(m.move); b.writeFloat(m.yaw); },
                 b -> new Play(b.readInt(), b.readByte(), b.readFloat()), Play::handle);

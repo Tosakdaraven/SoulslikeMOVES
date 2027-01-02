@@ -131,7 +131,12 @@ public final class ClientMoves {
         float l = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
         boolean moving = f != 0 || l != 0;
         float yaw = moving ? p.getYRot() - (float) Math.toDegrees(Math.atan2(l, f)) : p.getYRot();
-        SoulsMoves.NET.sendToServer(new SoulsMoves.Request(type, yaw, moving));
+        // ponto exato onde a mira (crosshair) está apontando
+        net.minecraft.world.phys.Vec3 mira = mc.hitResult != null
+                ? mc.hitResult.getLocation()
+                : p.getEyePosition().add(p.getLookAngle().scale(24));
+        SoulsMoves.NET.sendToServer(new SoulsMoves.Request(type, yaw, moving,
+                mira.x, mira.y, mira.z));
     }
 
     @Mod.EventBusSubscriber(modid = SoulsMoves.ID, value = Dist.CLIENT)
@@ -193,7 +198,7 @@ public final class ClientMoves {
                 }
                 SoulsMoves.NET.sendToServer(new SoulsMoves.Request(
                         defendendo ? SoulsMoves.DEFEND_ON : SoulsMoves.DEFEND_OFF,
-                        p.getYRot(), false));
+                        p.getYRot(), false, 0, 0, 0));
             }
 
             // Arco normal animado: enquanto puxa a corda, pose soulslike.

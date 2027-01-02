@@ -43,6 +43,7 @@ public final class Combat {
         long defendStart = -1;
         final Set<Integer> jaAcertou = new HashSet<>();
         SoulsMoves.Request queued;
+        net.minecraft.world.phys.Vec3 mira;
     }
     private static final Map<UUID, State> STATES = new HashMap<>();
 
@@ -93,6 +94,7 @@ public final class Combat {
             if (Weapons.isBow(item)) {
                 if (r.type() != SoulsMoves.HEAVY) return;
                 m = Move.BOW_HEAVY;
+                s.mira = new Vec3(r.alvoX(), r.alvoY(), r.alvoZ());
                 s.afterDodge = 0; s.afterHeavy = 0; s.combo = 0;
                 s.move = m; s.age = 0; s.weapon = item; s.jaAcertou.clear();
                 SoulsMoves.broadcast(p, new SoulsMoves.Play(p.getId(), m.ordinal(), r.yaw()));
@@ -158,7 +160,7 @@ public final class Combat {
                 sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, (axe ? 0.65F : 1.05F) + p.getRandom().nextFloat() * 0.2F);
             }
             for (int h : m.hits) if (s.age == h) {
-                if (m == Move.BOW_HEAVY) chuvaDeFlechas(p);
+                if (m == Move.BOW_HEAVY) chuvaDeFlechas(p, s);
                 else if (hit(p, m, s)) {
                     s.hitStop = m.damage >= 1.4F ? 3 : 2;
                     SoulsMoves.broadcast(p, new SoulsMoves.HitStop(p.getId(), s.hitStop));
@@ -173,29 +175,23 @@ public final class Combat {
         } else tryQueued(p, s);
     }
 
-    /** Pesado do arco: 3 flechas sobem e caem direto no inimigo mirado. */
-    private static void chuvaDeFlechas(ServerPlayer p) {
+    /** Pesado do arco: 3 flechas caem no ponto exato da mira do player. */
+    private static void chuvaDeFlechas(ServerPlayer p, State s) {
         if (!(p.level() instanceof ServerLevel mundo)) return;
-        // inimigo na direção que o PERSONAGEM está olhando (corpo), não a
-        // mira da câmera deslocada do Shoulder Surfing
-        Vec3 olhar = Vec3.directionFromRotation(0, p.getYRot());
-        LivingEntity alvo = null;
-        double melhor = 0.85;
+        Vec3 centro = s.mira != null ? s.mira
+                : p.position().add(p.getLookAngle().multiply(1, 0, 1).normalize().scale(12));
+        // se tem inimigo pertinho do ponto mirado, crava nele
+        LivingEntity perto = null;
+        double menor = 9.0;
         for (LivingEntity t : mundo.getEntitiesOfClass(LivingEntity.class,
-                p.getBoundingBox().inflate(32))) {
-            if (t == p || !t.isAlive() || p.isAlliedTo(t) || !p.hasLineOfSight(t)) continue;
+                new net.minecraft.world.phys.AABB(centro, centro).inflate(3))) {
+            if (t == p || !t.isAlive() || p.isAlliedTo(t)) continue;
             if (t instanceof Player outro && !p.canHarmPlayer(outro)) continue;
-            Vec3 direcao = t.position().subtract(p.position()).multiply(1, 0, 1).normalize();
-            double alinhamento = direcao.dot(olhar);
-            if (alinhamento > melhor) {
-                melhor = alinhamento;
-                alvo = t;
-            }
+            double d = t.position().distanceToSqr(centro);
+            if (d < menor) { menor = d; perto = t; }
         }
+        if (perto != null) centro = perto.position();
         sound(p, SoundEvents.ARROW_SHOOT, 1.0F, 0.8F);
-        // sem alvo mirado, as flechas caem onde o olhar aponta
-        Vec3 centro = alvo != null ? alvo.position()
-                : p.position().add(olhar.multiply(1, 0, 1).normalize().scale(12));
         for (int i = -1; i <= 1; i++) {
             net.minecraft.world.entity.projectile.Arrow flecha =
                     new net.minecraft.world.entity.projectile.Arrow(mundo, p);
