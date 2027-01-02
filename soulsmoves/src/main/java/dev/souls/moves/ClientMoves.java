@@ -132,7 +132,8 @@ public final class ClientMoves {
         var layer = layer(p, STANCE_LAYER);
         if (layer == null) return;
         String family = family(p);
-        boolean show = family != null && !defending && !ACTIVE.containsKey(p.getId()) && !p.isUsingItem()
+        // o mod "armas" marca quem está descansando a espada no ombro ou na bainha
+        boolean show = family != null && !p.getPersistentData().getBoolean("armas_descanso") && !defending && !ACTIVE.containsKey(p.getId()) && !p.isUsingItem()
                 && !p.swinging && !p.isSwimming() && !p.isFallFlying() && !p.isSleeping() && !p.isPassenger();
         String name = show ? family + "_idle" + variant(p) : null;
         if (Objects.equals(name, STANCES.get(layer))) return;
